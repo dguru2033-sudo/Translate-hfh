@@ -38,6 +38,30 @@ Camera, microphone and screen-share need a secure context
 You can also publish it free with GitHub Pages:
 **Settings → Pages → Deploy from a branch → `main` / root**.
 
+## Android APK
+
+This repository also contains a real Android project in `android/`
+(a native shell around the web app, with phone speech recognition
+and text-to-speech), so an installable APK can be built two ways:
+
+**Option 1 — GitHub builds it for you (easiest)**
+Every push to `main` runs the **Build APK** workflow in the
+**Actions** tab. When it finishes, open the run and download the
+`translation-app-debug-apk` artifact — inside the zip is
+`app-debug.apk`, ready to install on an Android phone
+(allow “install unknown apps” for your browser/file manager).
+You can also start it manually: **Actions → Build APK → Run workflow**.
+
+**Option 2 — Android Studio**
+Open the `android/` folder in Android Studio, let it sync, then
+**Build → Build App Bundle(s) / APK(s) → Build APK(s)**.
+The web files (`index.html`, `styles.css`, `app.js`) are copied
+into the app automatically at build time.
+
+Note: this is a *debug* APK for testing and sharing with friends.
+Publishing on the Play Store needs a signed release build (`.aab`)
+and a Play Console developer account.
+
 ## How it works
 
 - English ⇄ Tamil translation uses the free

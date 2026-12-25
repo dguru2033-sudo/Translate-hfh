@@ -11,6 +11,16 @@ node_modules/
 dist/
 build/
 
+# Android build output
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+# Web files copied into Android assets at build time
+android/app/src/main/assets/
+*.apk
+*.aab
+
 # OS / editor noise
 .DS_Store
 Thumbs.db

@@ -223,6 +223,8 @@ document.querySelectorAll("[data-copy]").forEach((btn) => {
 function speak(text, lang) {
   const clean = text.replace(/<<|>>|<|>/g, " ").replace(/\s+/g, " ").trim();
   if (!clean) return;
+  // Inside the Android app, use the phone's native voice.
+  if (window.AndroidTTS) { window.AndroidTTS.speak(clean, lang); return; }
   speechSynthesis.cancel();
   const utter = new SpeechSynthesisUtterance(clean);
   utter.lang = lang;
@@ -243,6 +245,19 @@ document.querySelectorAll("[data-speak]").forEach((btn) => {
 
 /* ---------- Mic mode (Web Speech API) ---------- */
 $("micBtn").addEventListener("click", () => {
+  // Inside the Android app, use the phone's native speech recognition.
+  if (window.AndroidSpeech) {
+    const lang = $("micLang").value;
+    $("micStatus").textContent = "Kekkuren… pesunga.";
+    window.__onAndroidSpeech = (said) => {
+      if (!said) { $("micStatus").textContent = "Onnum kekkala. Marubadiyum try pannunga."; return; }
+      $("micStatus").textContent = "Neenga sonnadhu: " + said;
+      $("inputText").value = said;
+      translateAll(said, lang.startsWith("ta") ? "ta" : "en");
+    };
+    window.AndroidSpeech.start(lang);
+    return;
+  }
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Recognition) {
     $("micStatus").textContent = "Indha browser-la mic speech support illa. Chrome-la try pannunga.";

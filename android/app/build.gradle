@@ -1,0 +1,39 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "com.dguru2033.translatehfh"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.dguru2033.translatehfh"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// The web app lives in the repository root (index.html, styles.css, app.js).
+// Copy it into the Android assets folder before every build so the APK
+// always contains the latest web version — no duplicate copies to maintain.
+tasks.register("copyWebAssets", Copy) {
+    from("$rootDir/..") {
+        include "index.html"
+        include "styles.css"
+        include "app.js"
+    }
+    into "$projectDir/src/main/assets"
+}
+preBuild.dependsOn copyWebAssets
