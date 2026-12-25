@@ -3,47 +3,84 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Translation App — English · தமிழ் · Tanglish</title>
-<meta name="description" content="Translate between English, Tamil and Tanglish. Type, speak, or use a photo, camera, video, screen share or YouTube link." />
+<title>Translation App — Tanglish · தமிழ் · English</title>
+<meta name="description" content="Tanglish, Tamil, English — moonume orey time-la varum." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Catamaran:wght@400;600;700;800&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-<header class="topbar">
-  <h1>Translation App</h1>
-  <p>English · தமிழ் · Tanglish</p>
-</header>
-
 <main>
-  <nav class="tabs" id="tabs" aria-label="Translation modes">
-    <button data-mode="type" class="active">Type</button>
-    <button data-mode="mic">Mic-la pesunga</button>
-    <button data-mode="photo">Photo / Screenshot</button>
-    <button data-mode="camera">Camera Live</button>
-    <button data-mode="video">Video Upload</button>
-    <button data-mode="screen">Screen Share</button>
-    <button data-mode="youtube">YouTube Link</button>
+  <h1>Enna translate pannanum?</h1>
+  <p class="sub">Tanglish, தமிழ், English — moonume orey time-la varum. Kila oru vazhi select pannunga.</p>
+  <div class="segment-bar" aria-hidden="true"><span></span><span></span><span></span></div>
+
+  <nav class="modes" id="tabs" aria-label="Translation modes">
+    <button data-mode="type" class="mode-card active">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6"/></svg>
+      <strong>Type pannunga</strong><small>Ezuthi translate pannalam</small>
+    </button>
+    <button data-mode="mic" class="mode-card">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg>
+      <strong>Mic-la pesunga</strong><small>Pesunaale translate aagum</small>
+    </button>
+    <button data-mode="camera" class="mode-card">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      <strong>Camera Live</strong><small>Camera-la kaattunga</small>
+    </button>
+    <button data-mode="youtube" class="mode-card">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></svg>
+      <strong>YouTube Link</strong><small>Link paste pannunga</small>
+    </button>
+    <button data-mode="photo" class="mode-card">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg>
+      <strong>Photo / Screenshot</strong><small>Screenshot anuppunga</small>
+    </button>
+    <button data-mode="video" class="mode-card">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16M17 4v16M2 9h5M2 15h5M17 9h5M17 15h5"/></svg>
+      <strong>Video Upload</strong><small>Phone video file</small>
+    </button>
+    <button data-mode="screen" class="mode-card wide">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="m10 8 5 2.5-5 2.5z" fill="currentColor"/><path d="M8 21h8M12 17v4"/></svg>
+      <strong>Screen Share</strong><small>Computer-ku mattum</small>
+    </button>
   </nav>
 
+  <section class="voice-card">
+    <span class="voice-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+    </span>
+    <span class="voice-text"><strong>Tanglish voice</strong><small>Kelunga tap panna Tanglish-a pesum</small></span>
+    <button id="tanglishVoice" class="toggle-pill" aria-pressed="false">OFF</button>
+  </section>
+
+  <ol class="steps">
+    <li><span>1</span> Vazhi select pannunga</li>
+    <li><span>2</span> Text / pesunga / kaattunga</li>
+    <li><span>3</span> Moonu translation-um paarunga</li>
+  </ol>
+
   <section class="panel" id="panel-type">
-    <label for="inputText">Text inga type pannunga</label>
-    <textarea id="inputText" rows="4" placeholder="Example: Neenga eppadi irukkinga? / நீங்க எப்படி இருக்கீங்க? / How are you?"></textarea>
-    <div class="row">
-      <label>Input language
-        <select id="inputLang">
-          <option value="auto">Auto detect</option>
-          <option value="en">English</option>
-          <option value="ta">தமிழ் (Tamil)</option>
-          <option value="tanglish">Tanglish</option>
-        </select>
-      </label>
-      <label>Tone
-        <select id="tone">
-          <option value="casual">Casual</option>
-          <option value="respectful">Respectful</option>
-        </select>
-      </label>
-      <button id="translateBtn" class="primary">Translate</button>
+    <div class="pills" id="langPills" role="group" aria-label="Input language">
+      <button data-lang="auto" class="active">Auto kandupidi</button>
+      <button data-lang="tanglish">Tanglish</button>
+      <button data-lang="ta">தமிழ்</button>
+      <button data-lang="en">English</button>
     </div>
+    <div class="textarea-wrap">
+      <textarea id="inputText" rows="4" maxlength="2000" placeholder="Inga type pannunga… Example: Neenga eppadi irukkinga?"></textarea>
+      <span id="charCount" class="char-count">0/2000</span>
+    </div>
+    <div class="chips">
+      <button class="chip">Neenga eppadi irukkinga?</button>
+      <button class="chip">எனக்கு தமிழ் ரொம்ப பிடிக்கும்</button>
+      <button class="chip">Where is the bus stop?</button>
+    </div>
+    <div class="pills" id="tonePills" role="group" aria-label="Tone">
+      <button data-tone="casual" class="active">Casual-a</button>
+      <button data-tone="respectful">Mariyadhaiya</button>
+    </div>
+    <button id="translateBtn" class="primary big">Translate pannunga</button>
   </section>
 
   <section class="panel hidden" id="panel-mic">
@@ -56,15 +93,9 @@
           <option value="en-US">English (US)</option>
         </select>
       </label>
-      <button id="micBtn" class="primary">🎤 Mic start</button>
+      <button id="micBtn" class="primary">Mic start</button>
     </div>
     <p id="micStatus" class="status"></p>
-  </section>
-
-  <section class="panel hidden" id="panel-photo">
-    <p>Photo illa screenshot upload pannunga. Adhula irukkura text-a padichi translate pannum (OCR).</p>
-    <input type="file" id="photoInput" accept="image/*" />
-    <img id="photoPreview" class="preview hidden" alt="Uploaded photo preview" />
   </section>
 
   <section class="panel hidden" id="panel-camera">
@@ -77,23 +108,6 @@
     </div>
   </section>
 
-  <section class="panel hidden" id="panel-video">
-    <p>Video upload pannunga. Play pannum bodhu “Subtitle padikkavum” tap panna, andha frame-la theriyura subtitle text translate aagum.</p>
-    <input type="file" id="videoInput" accept="video/*" />
-    <video id="uploadedVideo" class="preview hidden" controls playsinline></video>
-    <div class="row"><button id="videoCaptureBtn" disabled>Subtitle padikkavum</button></div>
-  </section>
-
-  <section class="panel hidden" id="panel-screen">
-    <p>Screen share panna, theriyura subtitle / text-a padichi keezha translation kaattum. (Phone browser-la screen share support illama irukkalam; appadi na screenshot eduthu Photo mode use pannunga.)</p>
-    <video id="screenVideo" class="preview hidden" autoplay playsinline muted></video>
-    <div class="row">
-      <button id="screenStartBtn" class="primary">Screen share start</button>
-      <button id="screenCaptureBtn" disabled>Text padikkavum</button>
-      <button id="screenStopBtn" disabled>Stop</button>
-    </div>
-  </section>
-
   <section class="panel hidden" id="panel-youtube">
     <p>YouTube link paste pannunga, video inga play aagum. Subtitle text-a copy panni Type mode-la paste panna translation varum — browser security nala YouTube caption-a direct-a edukka mudiyadhu.</p>
     <div class="row">
@@ -103,53 +117,72 @@
     <div id="youtubeWrap" class="preview hidden"></div>
   </section>
 
+  <section class="panel hidden" id="panel-photo">
+    <p>Photo illa screenshot upload pannunga. Adhula irukkura text-a padichi translate pannum (OCR).</p>
+    <input type="file" id="photoInput" accept="image/*" />
+    <img id="photoPreview" class="preview hidden" alt="Uploaded photo preview" />
+  </section>
+
+  <section class="panel hidden" id="panel-video">
+    <p>Video upload pannunga. Play pannum bodhu “Subtitle padikkavum” tap panna, andha frame-la theriyura subtitle text translate aagum.</p>
+    <input type="file" id="videoInput" accept="video/*" />
+    <video id="uploadedVideo" class="preview hidden" controls playsinline></video>
+    <div class="row"><button id="videoCaptureBtn" disabled>Subtitle padikkavum</button></div>
+  </section>
+
+  <section class="panel hidden" id="panel-screen">
+    <p>Screen share computer browser-la dhaan work aagum. Phone-la screenshot eduthu Photo / Screenshot mode-la anuppunga, adhuve translate pannidum.</p>
+    <video id="screenVideo" class="preview hidden" autoplay playsinline muted></video>
+    <div class="row">
+      <button id="screenStartBtn" class="primary">Screen share start</button>
+      <button id="screenCaptureBtn" disabled>Text padikkavum</button>
+      <button id="screenStopBtn" disabled>Stop</button>
+    </div>
+  </section>
+
   <p id="status" class="status" role="status"></p>
 
   <section class="results" aria-label="Translation results">
     <article class="result">
-      <header><h2>Tanglish</h2>
-        <span>
-          <button data-copy="outTanglish">Copy</button>
-          <button data-speak="outTanglish" data-lang="en-IN">🔊 Kelunga</button>
+      <header>
+        <span><h2>Tanglish</h2><small>Pesura maari, English ezhuthula</small></span>
+        <span class="result-actions">
+          <button data-copy="outTanglish" aria-label="Copy Tanglish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+          <button data-speak="outTanglish" data-lang="en-IN" aria-label="Kelunga Tanglish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
         </span>
       </header>
       <p id="outTanglish" class="out"></p>
     </article>
     <article class="result">
-      <header><h2>தமிழ்</h2>
-        <span>
-          <button data-copy="outTamil">Copy</button>
-          <button data-speak="outTamil" data-lang="ta-IN">🔊 Kelunga</button>
+      <header>
+        <span><h2>தமிழ்</h2><small>Tamil script-la</small></span>
+        <span class="result-actions">
+          <button data-copy="outTamil" aria-label="Copy Tamil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+          <button data-speak="outTamil" data-lang="ta-IN" aria-label="Kelunga Tamil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
         </span>
       </header>
       <p id="outTamil" class="out"></p>
     </article>
     <article class="result">
-      <header><h2>English</h2>
-        <span>
-          <button data-copy="outEnglish">Copy</button>
-          <button data-speak="outEnglish" data-lang="en-US">🔊 Listen</button>
+      <header>
+        <span><h2>English</h2><small>English-la</small></span>
+        <span class="result-actions">
+          <button data-copy="outEnglish" aria-label="Copy English"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+          <button data-speak="outEnglish" data-lang="en-US" aria-label="Listen English"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
         </span>
       </header>
       <p id="outEnglish" class="out"></p>
     </article>
   </section>
 
-  <label class="voice-toggle">
-    <input type="checkbox" id="tanglishVoice" />
-    Tanglish voice — Kelunga tap panna Tanglish-a pesum
-  </label>
-
-  <section class="panel">
-    <h2>History</h2>
-    <ul id="history"></ul>
-    <button id="clearHistoryBtn">History clear</button>
+  <section class="panel history-panel">
+    <header class="history-head">
+      <h2>Munnaadi translate pannadhu</h2>
+      <button id="clearHistoryBtn">Ellame clear</button>
+    </header>
+    <div id="history"></div>
   </section>
 </main>
-
-<footer>
-  <p>Translation by free web translation services · OCR by Tesseract.js · No API key, no account needed.</p>
-</footer>
 
 <canvas id="captureCanvas" class="hidden"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>

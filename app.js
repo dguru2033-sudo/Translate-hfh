@@ -189,6 +189,9 @@ async function translateText(text, from, to) {
 
 /* ---------- Main translate flow: always produce all three ---------- */
 const $ = (id) => document.getElementById(id);
+let selectedLang = "auto";
+let selectedTone = "casual";
+let tanglishVoiceOn = false;
 const statusEl = $("status");
 
 function setStatus(msg) { statusEl.textContent = msg || ""; }
@@ -210,14 +213,14 @@ async function translateAll(rawText, forcedLang) {
       english = text;
       tamil = await translateText(text, "en", "ta");
     }
-    if ($("tone").value === "respectful") {
+    if (selectedTone === "respectful") {
       tamil = tamil.replace(/நீ(?=[\s,.!?]|$)/g, "நீங்கள்");
     }
     const tanglish = tamilToTanglish(tamil);
     $("outTanglish").textContent = tanglish;
     $("outTamil").textContent = tamil;
     $("outEnglish").textContent = english;
-    saveHistory(text, tanglish);
+    saveHistory(text, tanglish, tamil, english);
     setStatus("");
   } catch (err) {
     setStatus("Sorry, translate panna mudiyala: " + err.message);
@@ -225,18 +228,53 @@ async function translateAll(rawText, forcedLang) {
 }
 
 /* ---------- History (browser localStorage only) ---------- */
-function saveHistory(input, tanglish) {
+function saveHistory(input, tanglish, tamil, english) {
   const items = JSON.parse(localStorage.getItem("translation-history") || "[]");
-  items.unshift({ input, tanglish, at: new Date().toISOString() });
+  items.unshift({ input, tanglish, tamil, english, at: new Date().toISOString() });
   localStorage.setItem("translation-history", JSON.stringify(items.slice(0, 20)));
   renderHistory();
 }
 function renderHistory() {
   const items = JSON.parse(localStorage.getItem("translation-history") || "[]");
-  $("history").innerHTML = items
-    .map((it) => "<li><strong>" + escapeHtml(it.input) + "</strong> → " + escapeHtml(it.tanglish) + "</li>")
-    .join("");
+  if (!items.length) {
+    $("history").innerHTML = '<p class="history-empty">Innum edhuvum translate pannala.</p>';
+    return;
+  }
+  $("history").innerHTML = items.map((it, i) =>
+    '<article class="history-card">' +
+      '<div class="history-input">' + escapeHtml(it.input) + "</div>" +
+      '<div class="history-tanglish">' + escapeHtml(it.tanglish || "") + "</div>" +
+      '<div class="history-actions">' +
+        '<button data-history-open="' + i + '">Marubadiyum paarunga</button>' +
+        '<button data-history-speak="' + i + '">Kelunga</button>' +
+        '<button data-history-delete="' + i + '">Delete</button>' +
+      "</div></article>"
+  ).join("");
 }
+
+$("history").addEventListener("click", (e) => {
+  const items = JSON.parse(localStorage.getItem("translation-history") || "[]");
+  const openBtn = e.target.closest("[data-history-open]");
+  const speakBtn = e.target.closest("[data-history-speak]");
+  const deleteBtn = e.target.closest("[data-history-delete]");
+  if (openBtn) {
+    const it = items[Number(openBtn.dataset.historyOpen)];
+    if (!it) return;
+    $("inputText").value = it.input;
+    updateCharCount();
+    $("outTanglish").textContent = it.tanglish || "";
+    $("outTamil").textContent = it.tamil || "";
+    $("outEnglish").textContent = it.english || "";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } else if (speakBtn) {
+    const it = items[Number(speakBtn.dataset.historySpeak)];
+    if (it) speak(it.tanglish || it.input, "en-IN");
+  } else if (deleteBtn) {
+    items.splice(Number(deleteBtn.dataset.historyDelete), 1);
+    localStorage.setItem("translation-history", JSON.stringify(items));
+    renderHistory();
+  }
+});
 function escapeHtml(s) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
@@ -258,7 +296,39 @@ $("tabs").addEventListener("click", (e) => {
 
 /* ---------- Type mode ---------- */
 $("translateBtn").addEventListener("click", () =>
-  translateAll($("inputText").value, $("inputLang").value));
+  translateAll($("inputText").value, selectedLang));
+
+function wirePills(containerId, attr, onPick) {
+  $(containerId).addEventListener("click", (e) => {
+    const btn = e.target.closest("button[" + attr + "]");
+    if (!btn) return;
+    document.querySelectorAll("#" + containerId + " button")
+      .forEach((b) => b.classList.toggle("active", b === btn));
+    onPick(btn.getAttribute(attr));
+  });
+}
+wirePills("langPills", "data-lang", (v) => { selectedLang = v; });
+wirePills("tonePills", "data-tone", (v) => { selectedTone = v; });
+
+function updateCharCount() {
+  $("charCount").textContent = $("inputText").value.length + "/2000";
+}
+$("inputText").addEventListener("input", updateCharCount);
+updateCharCount();
+
+document.querySelectorAll(".chip").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    $("inputText").value = chip.textContent.trim();
+    updateCharCount();
+    translateAll($("inputText").value, selectedLang);
+  });
+});
+
+$("tanglishVoice").addEventListener("click", () => {
+  tanglishVoiceOn = !tanglishVoiceOn;
+  $("tanglishVoice").setAttribute("aria-pressed", String(tanglishVoiceOn));
+  $("tanglishVoice").textContent = tanglishVoiceOn ? "ON" : "OFF";
+});
 
 /* ---------- Copy + voice playback ---------- */
 document.querySelectorAll("[data-copy]").forEach((btn) => {
@@ -285,7 +355,7 @@ function speak(text, lang) {
 
 document.querySelectorAll("[data-speak]").forEach((btn) => {
   btn.addEventListener("click", () => {
-    if ($("tanglishVoice").checked && btn.dataset.copy !== "outTanglish") {
+    if (tanglishVoiceOn && btn.dataset.speak !== "outTanglish") {
       speak($("outTanglish").textContent, "en-IN");
     } else {
       speak($(btn.dataset.speak).textContent, btn.dataset.lang);
