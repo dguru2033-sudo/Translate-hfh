@@ -133,12 +133,38 @@ function detectLang(text) {
 /* ---------- Translation (free services, no key) ----------
    Primary: Google Translate's public web endpoint (best quality).
    Fallback: MyMemory, if the primary is unreachable. */
+// Inside the Android app, HTTP goes through native code so WebView
+// CORS rules can never block translation.
+let httpCallbackSeq = 0;
+window.__httpCallbacks = {};
+function nativeGet(url) {
+  return new Promise((resolve, reject) => {
+    const id = "cb" + (++httpCallbackSeq);
+    const timer = setTimeout(() => {
+      delete window.__httpCallbacks[id];
+      reject(new Error("Network timeout"));
+    }, 20000);
+    window.__httpCallbacks[id] = (body, error) => {
+      clearTimeout(timer);
+      delete window.__httpCallbacks[id];
+      if (error) reject(new Error(error));
+      else resolve(body);
+    };
+    window.AndroidHttp.get(url, id);
+  });
+}
+
+async function getJson(url) {
+  if (window.AndroidHttp) return JSON.parse(await nativeGet(url));
+  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return res.json();
+}
+
 async function translateViaGoogle(text, from, to) {
   const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
     from + "&tl=" + to + "&dt=t&q=" + encodeURIComponent(text);
-  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
-  if (!res.ok) throw new Error("Google Translate error (" + res.status + ")");
-  const data = await res.json();
+  const data = await getJson(url);
   const translated = (data[0] || []).map((part) => part[0]).join("");
   if (!translated) throw new Error("Empty translation");
   return translated;
@@ -147,9 +173,7 @@ async function translateViaGoogle(text, from, to) {
 async function translateViaMyMemory(text, from, to) {
   const url = "https://api.mymemory.translated.net/get?q=" +
     encodeURIComponent(text) + "&langpair=" + from + "|" + to;
-  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
-  if (!res.ok) throw new Error("MyMemory error (" + res.status + ")");
-  const data = await res.json();
+  const data = await getJson(url);
   const translated = data && data.responseData && data.responseData.translatedText;
   if (!translated || /MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(translated)) {
     throw new Error("MyMemory limit");
@@ -426,6 +450,11 @@ async function ocrAndTranslate(source) {
     setStatus("OCR mudiyala: " + err.message);
   }
 }
+
+$("cameraPhotoInput").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (file) ocrAndTranslate(URL.createObjectURL(file));
+});
 
 $("photoInput").addEventListener("change", (e) => {
   const file = e.target.files[0];

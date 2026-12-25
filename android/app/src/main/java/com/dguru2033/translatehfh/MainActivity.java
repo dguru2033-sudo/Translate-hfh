@@ -18,7 +18,14 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Locale;
@@ -127,6 +134,7 @@ public class MainActivity extends Activity {
 
         webView.addJavascriptInterface(new SpeechBridge(), "AndroidSpeech");
         webView.addJavascriptInterface(new TtsBridge(), "AndroidTTS");
+        webView.addJavascriptInterface(new HttpBridge(), "AndroidHttp");
 
         tts = new TextToSpeech(this, status -> ttsReady = status == TextToSpeech.SUCCESS);
 
@@ -135,7 +143,7 @@ public class MainActivity extends Activity {
                 REQUEST_PERMISSIONS);
 
         webView.clearCache(true);
-        webView.loadUrl("https://translate.local/index.html?v=13");
+        webView.loadUrl("https://translate.local/index.html?v=14");
     }
 
     /** Called from app.js: window.AndroidSpeech.start("ta-IN") */
@@ -167,6 +175,49 @@ public class MainActivity extends Activity {
                 tts.setLanguage(locale);
             }
             tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "translation");
+        }
+    }
+
+    /**
+     * Called from app.js: window.AndroidHttp.get(url, callbackId).
+     * Native HTTP avoids WebView CORS blocking translation requests.
+     * Result returns via window.__httpCallbacks[callbackId](body, error).
+     */
+    public class HttpBridge {
+        @JavascriptInterface
+        public void get(final String urlString, final String callbackId) {
+            new Thread(() -> {
+                String body = null;
+                String error = null;
+                try {
+                    HttpURLConnection conn =
+                            (HttpURLConnection) new URL(urlString).openConnection();
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(15000);
+                    conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Android)");
+                    int code = conn.getResponseCode();
+                    InputStream stream = code >= 200 && code < 300
+                            ? conn.getInputStream() : conn.getErrorStream();
+                    StringBuilder sb = new StringBuilder();
+                    if (stream != null) {
+                        BufferedReader reader = new BufferedReader(
+                                new InputStreamReader(stream, StandardCharsets.UTF_8));
+                        String line;
+                        while ((line = reader.readLine()) != null) sb.append(line);
+                        reader.close();
+                    }
+                    if (code >= 200 && code < 300) body = sb.toString();
+                    else error = "HTTP " + code;
+                } catch (Exception e) {
+                    error = e.getMessage() != null ? e.getMessage() : "Network error";
+                }
+                final String js = "window.__httpCallbacks && window.__httpCallbacks["
+                        + JSONObject.quote(callbackId) + "] && window.__httpCallbacks["
+                        + JSONObject.quote(callbackId) + "]("
+                        + (body == null ? "null" : JSONObject.quote(body)) + ", "
+                        + (error == null ? "null" : JSONObject.quote(error)) + ")";
+                runOnUiThread(() -> webView.evaluateJavascript(js, null));
+            }).start();
         }
     }
 
