@@ -64,9 +64,9 @@ and a Play Console developer account.
 
 ## How it works
 
-- English ⇄ Tamil translation uses the free
-  [MyMemory translation API](https://mymemory.translated.net/doc/spec.php)
-  (no key required; the free tier has a daily character limit).
+- English ⇄ Tamil translation uses free web translation services
+  (Google Translate's public endpoint, with MyMemory as a fallback;
+  no key required).
 - Tanglish ⇄ Tamil script conversion is done locally in `app.js`
   with transliteration rules, so it is approximate for some spellings.
 - OCR runs in the browser with [Tesseract.js](https://tesseract.projectnaptha.com/).
@@ -84,4 +84,4 @@ and a Play Console developer account.
 
 Nothing is stored on a server. History is kept only in your own
 browser's local storage, and text you translate is sent to the
-MyMemory API to be translated.
+translation service to be translated.

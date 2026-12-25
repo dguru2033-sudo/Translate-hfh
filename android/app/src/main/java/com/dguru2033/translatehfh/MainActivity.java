@@ -13,10 +13,13 @@ import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Locale;
 
@@ -57,11 +60,39 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
-                if (url.startsWith("file://") || url.contains("youtube.com/embed")) {
+                if (url.startsWith("https://translate.local/")
+                        || url.contains("youtube.com/embed")) {
                     return false; // keep inside the app
                 }
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
                 return true;
+            }
+
+            /**
+             * Serve the bundled web app from a fake HTTPS origin instead of
+             * file://. Camera (getUserMedia), OCR workers and YouTube
+             * embeds need a secure context and a real origin; file://
+             * breaks all three in Android WebView.
+             */
+            @Override
+            public WebResourceResponse shouldInterceptRequest(
+                    WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (!"translate.local".equals(uri.getHost())) return null;
+                String path = uri.getPath();
+                if (path == null || path.equals("/")) path = "/index.html";
+                String asset = path.substring(1);
+                String mime = "text/plain";
+                if (asset.endsWith(".html")) mime = "text/html";
+                else if (asset.endsWith(".css")) mime = "text/css";
+                else if (asset.endsWith(".js")) mime = "application/javascript";
+                try {
+                    InputStream stream = getAssets().open(asset);
+                    return new WebResourceResponse(mime, "UTF-8", stream);
+                } catch (IOException e) {
+                    return new WebResourceResponse(
+                            "text/plain", "UTF-8", 404, "Not found", null, null);
+                }
             }
         });
 
@@ -100,7 +131,7 @@ public class MainActivity extends Activity {
                 new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO},
                 REQUEST_PERMISSIONS);
 
-        webView.loadUrl("file:///android_asset/index.html");
+        webView.loadUrl("https://translate.local/index.html");
     }
 
     /** Called from app.js: window.AndroidSpeech.start("ta-IN") */

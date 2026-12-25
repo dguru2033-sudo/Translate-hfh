@@ -94,8 +94,31 @@ function tanglishWordToTamil(word) {
   return out;
 }
 
+// Common Tanglish words whose spelling does not transliterate cleanly.
+const TANGLISH_WORDS = {
+  venum: "வேண்டும்", vendum: "வேண்டும்", illa: "இல்லை", illai: "இல்லை",
+  aama: "ஆமாம்", aamam: "ஆமாம்", seri: "சரி", sari: "சரி", romba: "ரொம்ப",
+  eppadi: "எப்படி", epdi: "எப்படி", enna: "என்ன", enga: "எங்கே",
+  eppo: "எப்போது", yaaru: "யாரு", yaar: "யார்", ippo: "இப்போது",
+  aprom: "அப்புறம்", apram: "அப்புறம்", konjam: "கொஞ்சம்", nalla: "நல்ல",
+  periya: "பெரிய", chinna: "சின்ன", pudhu: "புது", pazhaya: "பழைய",
+  saapidu: "சாப்பிடு", sapdu: "சாப்பிடு", saapaadu: "சாப்பாடு",
+  kelunga: "கேளுங்க", paarunga: "பாருங்க", sollunga: "சொல்லுங்க",
+  vaanga: "வாங்க", ponga: "போங்க", irukkinga: "இருக்கீங்க",
+  irukken: "இருக்கேன்", irukku: "இருக்கு", theriyum: "தெரியும்",
+  theriyadhu: "தெரியாது", mudiyum: "முடியும்", mudiyadhu: "முடியாது",
+  enakku: "எனக்கு", unakku: "உனக்கு", ungalukku: "உங்களுக்கு",
+  avanga: "அவங்க", ivanga: "இவங்க", naanga: "நாங்க", neenga: "நீங்க",
+  naan: "நான்", nee: "நீ", avan: "அவன்", aval: "அவள்",
+  vanakkam: "வணக்கம்", nandri: "நன்றி", mannikkavum: "மன்னிக்கவும்",
+  kaalai: "காலை", maalai: "மாலை", iravu: "இரவு", innaikku: "இன்னைக்கு",
+  naalaikku: "நாளைக்கு", nethu: "நேத்து", veedu: "வீடு", oor: "ஊர்",
+  panam: "பணம்", kaasu: "காசு", velai: "வேலை", padippu: "படிப்பு",
+};
+
 function tanglishToTamil(text) {
-  return text.replace(/[A-Za-z]+/g, (w) => tanglishWordToTamil(w));
+  return text.replace(/[A-Za-z]+/g, (w) =>
+    TANGLISH_WORDS[w.toLowerCase()] || tanglishWordToTamil(w));
 }
 
 /* ---------- Language detection ---------- */
@@ -107,16 +130,43 @@ function detectLang(text) {
   return "en";
 }
 
-/* ---------- Translation via MyMemory (free, no key) ---------- */
-async function translateChunk(text, from, to) {
+/* ---------- Translation (free services, no key) ----------
+   Primary: Google Translate's public web endpoint (best quality).
+   Fallback: MyMemory, if the primary is unreachable. */
+async function translateViaGoogle(text, from, to) {
+  const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
+    from + "&tl=" + to + "&dt=t&q=" + encodeURIComponent(text);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("Google Translate error (" + res.status + ")");
+  const data = await res.json();
+  const translated = (data[0] || []).map((part) => part[0]).join("");
+  if (!translated) throw new Error("Empty translation");
+  return translated;
+}
+
+async function translateViaMyMemory(text, from, to) {
   const url = "https://api.mymemory.translated.net/get?q=" +
     encodeURIComponent(text) + "&langpair=" + from + "|" + to;
   const res = await fetch(url);
-  if (!res.ok) throw new Error("Translation service error (" + res.status + ")");
+  if (!res.ok) throw new Error("MyMemory error (" + res.status + ")");
   const data = await res.json();
   const translated = data && data.responseData && data.responseData.translatedText;
-  if (!translated) throw new Error("Translation kidaikala. Konjam neram kalichi try pannunga.");
+  if (!translated || /MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(translated)) {
+    throw new Error("MyMemory limit");
+  }
   return translated;
+}
+
+async function translateChunk(text, from, to) {
+  try {
+    return await translateViaGoogle(text, from, to);
+  } catch (googleErr) {
+    try {
+      return await translateViaMyMemory(text, from, to);
+    } catch {
+      throw new Error("Internet check panni marubadiyum try pannunga. (" + googleErr.message + ")");
+    }
+  }
 }
 
 async function translateText(text, from, to) {
@@ -287,7 +337,11 @@ async function ocrAndTranslate(source) {
   }
   setStatus("Text padichitu irukku (OCR)… konjam neram aagum.");
   try {
-    const { data } = await Tesseract.recognize(source, "eng+tam");
+    const { data } = await Tesseract.recognize(source, "eng+tam", {
+      workerPath: "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js",
+      corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@5",
+      langPath: "https://tessdata.projectnaptha.com/4.0.0",
+    });
     const text = (data.text || "").replace(/\s+/g, " ").trim();
     if (!text) { setStatus("Text edhuvum theriyala. Clear-aana photo / frame try pannunga."); return; }
     $("inputText").value = text;
