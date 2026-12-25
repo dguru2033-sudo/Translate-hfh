@@ -1,0 +1,374 @@
+"use strict";
+
+/* ---------- Tamil script -> Tanglish transliteration ---------- */
+const TAMIL_VOWELS = {
+  "அ": "a", "ஆ": "aa", "இ": "i", "ஈ": "ee", "உ": "u", "ஊ": "oo",
+  "எ": "e", "ஏ": "ae", "ஐ": "ai", "ஒ": "o", "ஓ": "oa", "ஔ": "au", "ஃ": "akh",
+};
+const TAMIL_CONSONANTS = {
+  "க": "k", "ங": "ng", "ச": "s", "ஞ": "ny", "ட": "d", "ண": "n",
+  "த": "th", "ந": "n", "ப": "p", "ம": "m", "ய": "y", "ர": "r",
+  "ல": "l", "வ": "v", "ழ": "zh", "ள": "l", "ற": "r", "ன": "n",
+  "ஜ": "j", "ஷ": "sh", "ஸ": "s", "ஹ": "h",
+};
+const TAMIL_SIGNS = {
+  "ா": "aa", "ி": "i", "ீ": "ee", "ு": "u", "ூ": "oo",
+  "ெ": "e", "ே": "ae", "ை": "ai", "ொ": "o", "ோ": "oa", "ௌ": "au",
+};
+const PULLI = "்"; // removes the inherent "a"
+
+function tamilToTanglish(text) {
+  const chars = [...text];
+  let out = "";
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    if (TAMIL_VOWELS[ch]) { out += TAMIL_VOWELS[ch]; continue; }
+    if (TAMIL_CONSONANTS[ch]) {
+      // க்ஷ (ksha) special case
+      if (ch === "க" && chars[i + 1] === PULLI && chars[i + 2] === "ஷ") {
+        const sign = chars[i + 3];
+        if (sign === PULLI) { out += "ksh"; i += 3; }
+        else if (TAMIL_SIGNS[sign]) { out += "ksh" + TAMIL_SIGNS[sign]; i += 3; }
+        else { out += "ksha"; i += 2; }
+        continue;
+      }
+      const next = chars[i + 1];
+      if (next === PULLI) { out += TAMIL_CONSONANTS[ch]; i++; }
+      else if (TAMIL_SIGNS[next]) { out += TAMIL_CONSONANTS[ch] + TAMIL_SIGNS[next]; i++; }
+      else { out += TAMIL_CONSONANTS[ch] + "a"; }
+      continue;
+    }
+    if (TAMIL_SIGNS[ch] || ch === PULLI) continue; // stray sign
+    out += ch;
+  }
+  // Friendly spelling fixes
+  return out
+    .replace(/neengkal/g, "neenga")
+    .replace(/ungkal/g, "unga")
+    .replace(/eengka/g, "inga")
+    .replace(/aagal/g, "aaga");
+}
+
+/* ---------- Tanglish -> Tamil script transliteration (approximate) ---------- */
+const TANGLISH_CONSONANTS = [
+  ["ksh", "க்ஷ"], ["zh", "ழ"], ["ng", "ங"], ["ny", "ஞ"], ["ch", "ச"],
+  ["sh", "ஷ"], ["th", "த"], ["dh", "த"], ["bh", "ப"], ["gh", "க"],
+  ["kh", "க"], ["ph", "ப"], ["k", "க"], ["g", "க"], ["s", "ச"],
+  ["j", "ஜ"], ["d", "ட"], ["t", "ட"], ["n", "ன"], ["p", "ப"],
+  ["b", "ப"], ["m", "ம"], ["y", "ய"], ["r", "ர"], ["l", "ல"],
+  ["v", "வ"], ["w", "வ"], ["h", "ஹ"], ["f", "ஃப"], ["z", "ஜ"],
+];
+const TANGLISH_VOWELS = [
+  ["aa", "ஆ", "ா"], ["ee", "ஈ", "ீ"], ["oo", "ஊ", "ூ"], ["ai", "ஐ", "ை"],
+  ["au", "ஔ", "ௌ"], ["ae", "ஏ", "ே"], ["ea", "ஏ", "ே"], ["oa", "ஓ", "ோ"],
+  ["a", "அ", ""], ["i", "இ", "ி"], ["u", "உ", "ு"], ["e", "எ", "ெ"], ["o", "ஒ", "ொ"],
+];
+
+function matchAt(list, s, i) {
+  for (const item of list) if (s.startsWith(item[0], i)) return item;
+  return null;
+}
+
+function tanglishWordToTamil(word) {
+  // "nga" is usually ங்க (neenga = நீங்க), so spell it out for the parser.
+  const s = word.toLowerCase().replace(/nga/g, "ngka");
+  let out = "", i = 0;
+  while (i < s.length) {
+    // Word-initial "n" is ந, not ன (naan = நான்).
+    if (i === 0 && s[0] === "n" && !s.startsWith("ng") && !s.startsWith("ny")) {
+      const vowel = matchAt(TANGLISH_VOWELS, s, 1);
+      if (vowel) { out += "ந" + vowel[2]; i = 1 + vowel[0].length; continue; }
+    }
+    const cons = matchAt(TANGLISH_CONSONANTS, s, i);
+    if (cons) {
+      i += cons[0].length;
+      const vowel = matchAt(TANGLISH_VOWELS, s, i);
+      if (vowel) { out += cons[1] + vowel[2]; i += vowel[0].length; }
+      else { out += cons[1] + PULLI; }
+      continue;
+    }
+    const vowel = matchAt(TANGLISH_VOWELS, s, i);
+    if (vowel) { out += vowel[1]; i += vowel[0].length; continue; }
+    out += s[i]; i++;
+  }
+  return out;
+}
+
+function tanglishToTamil(text) {
+  return text.replace(/[A-Za-z]+/g, (w) => tanglishWordToTamil(w));
+}
+
+/* ---------- Language detection ---------- */
+const TANGLISH_HINTS = /\b(neenga|naa|naan|enna|epdi|eppadi|iruk|venum|vendum|illa|aama|seri|sollu|pannu|po|va|inga|anga|romba|konjam|ippodhu|ippo|aprom|apram|aana|adh|idh|ungal|enakku|unakku|kelunga|paaru|theriyum|mudiyum|saapidu|sapdu)\b/i;
+
+function detectLang(text) {
+  if (/[\u0B80-\u0BFF]/.test(text)) return "ta";
+  if (TANGLISH_HINTS.test(text)) return "tanglish";
+  return "en";
+}
+
+/* ---------- Translation via MyMemory (free, no key) ---------- */
+async function translateChunk(text, from, to) {
+  const url = "https://api.mymemory.translated.net/get?q=" +
+    encodeURIComponent(text) + "&langpair=" + from + "|" + to;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("Translation service error (" + res.status + ")");
+  const data = await res.json();
+  const translated = data && data.responseData && data.responseData.translatedText;
+  if (!translated) throw new Error("Translation kidaikala. Konjam neram kalichi try pannunga.");
+  return translated;
+}
+
+async function translateText(text, from, to) {
+  if (from === to) return text;
+  // MyMemory free tier accepts ~500 chars per request; chunk on sentence ends.
+  const chunks = [];
+  let rest = text.trim();
+  while (rest.length > 450) {
+    let cut = rest.lastIndexOf(". ", 450);
+    if (cut < 100) cut = rest.lastIndexOf(" ", 450);
+    if (cut < 100) cut = 450;
+    chunks.push(rest.slice(0, cut + 1).trim());
+    rest = rest.slice(cut + 1).trim();
+  }
+  if (rest) chunks.push(rest);
+  const parts = [];
+  for (const chunk of chunks) parts.push(await translateChunk(chunk, from, to));
+  return parts.join(" ");
+}
+
+/* ---------- Main translate flow: always produce all three ---------- */
+const $ = (id) => document.getElementById(id);
+const statusEl = $("status");
+
+function setStatus(msg) { statusEl.textContent = msg || ""; }
+
+async function translateAll(rawText, forcedLang) {
+  const text = (rawText || "").trim();
+  if (!text) { setStatus("Mudhal-la text type pannunga / pesunga."); return; }
+  const lang = forcedLang && forcedLang !== "auto" ? forcedLang : detectLang(text);
+  setStatus("Translate pannitu irukku…");
+  try {
+    let tamil, english;
+    if (lang === "ta") {
+      tamil = text;
+      english = await translateText(text, "ta", "en");
+    } else if (lang === "tanglish") {
+      tamil = tanglishToTamil(text);
+      english = await translateText(tamil, "ta", "en");
+    } else {
+      english = text;
+      tamil = await translateText(text, "en", "ta");
+    }
+    if ($("tone").value === "respectful") {
+      tamil = tamil.replace(/நீ(?=[\s,.!?]|$)/g, "நீங்கள்");
+    }
+    const tanglish = tamilToTanglish(tamil);
+    $("outTanglish").textContent = tanglish;
+    $("outTamil").textContent = tamil;
+    $("outEnglish").textContent = english;
+    saveHistory(text, tanglish);
+    setStatus("");
+  } catch (err) {
+    setStatus("Sorry, translate panna mudiyala: " + err.message);
+  }
+}
+
+/* ---------- History (browser localStorage only) ---------- */
+function saveHistory(input, tanglish) {
+  const items = JSON.parse(localStorage.getItem("translation-history") || "[]");
+  items.unshift({ input, tanglish, at: new Date().toISOString() });
+  localStorage.setItem("translation-history", JSON.stringify(items.slice(0, 20)));
+  renderHistory();
+}
+function renderHistory() {
+  const items = JSON.parse(localStorage.getItem("translation-history") || "[]");
+  $("history").innerHTML = items
+    .map((it) => "<li><strong>" + escapeHtml(it.input) + "</strong> → " + escapeHtml(it.tanglish) + "</li>")
+    .join("");
+}
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+$("clearHistoryBtn").addEventListener("click", () => {
+  localStorage.removeItem("translation-history");
+  renderHistory();
+});
+renderHistory();
+
+/* ---------- Tabs ---------- */
+$("tabs").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-mode]");
+  if (!btn) return;
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("active", b === btn));
+  ["type", "mic", "photo", "camera", "video", "screen", "youtube"].forEach((mode) => {
+    $("panel-" + mode).classList.toggle("hidden", mode !== btn.dataset.mode);
+  });
+});
+
+/* ---------- Type mode ---------- */
+$("translateBtn").addEventListener("click", () =>
+  translateAll($("inputText").value, $("inputLang").value));
+
+/* ---------- Copy + voice playback ---------- */
+document.querySelectorAll("[data-copy]").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const text = $(btn.dataset.copy).textContent;
+    if (!text) return;
+    try { await navigator.clipboard.writeText(text); setStatus("Copy aayiduchu."); }
+    catch { setStatus("Copy panna mudiyala."); }
+  });
+});
+
+function speak(text, lang) {
+  const clean = text.replace(/<<|>>|<|>/g, " ").replace(/\s+/g, " ").trim();
+  if (!clean) return;
+  speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(clean);
+  utter.lang = lang;
+  const voice = speechSynthesis.getVoices().find((v) => v.lang && v.lang.startsWith(lang.slice(0, 2)));
+  if (voice) utter.voice = voice;
+  speechSynthesis.speak(utter);
+}
+
+document.querySelectorAll("[data-speak]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if ($("tanglishVoice").checked && btn.dataset.copy !== "outTanglish") {
+      speak($("outTanglish").textContent, "en-IN");
+    } else {
+      speak($(btn.dataset.speak).textContent, btn.dataset.lang);
+    }
+  });
+});
+
+/* ---------- Mic mode (Web Speech API) ---------- */
+$("micBtn").addEventListener("click", () => {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition) {
+    $("micStatus").textContent = "Indha browser-la mic speech support illa. Chrome-la try pannunga.";
+    return;
+  }
+  const rec = new Recognition();
+  rec.lang = $("micLang").value;
+  rec.interimResults = false;
+  $("micStatus").textContent = "Kekkuren… pesunga.";
+  rec.onresult = (event) => {
+    const said = event.results[0][0].transcript;
+    $("micStatus").textContent = "Neenga sonnadhu: " + said;
+    $("inputText").value = said;
+    translateAll(said, rec.lang.startsWith("ta") ? "ta" : "en");
+  };
+  rec.onerror = (event) => {
+    $("micStatus").textContent = "Mic error: " + event.error + ". Permission Allow kuduthu try pannunga.";
+  };
+  rec.start();
+});
+
+/* ---------- OCR (photo, camera, video frame, screen) ---------- */
+async function ocrAndTranslate(source) {
+  if (typeof Tesseract === "undefined") {
+    setStatus("OCR load aagala. Internet check panni refresh pannunga.");
+    return;
+  }
+  setStatus("Text padichitu irukku (OCR)… konjam neram aagum.");
+  try {
+    const { data } = await Tesseract.recognize(source, "eng+tam");
+    const text = (data.text || "").replace(/\s+/g, " ").trim();
+    if (!text) { setStatus("Text edhuvum theriyala. Clear-aana photo / frame try pannunga."); return; }
+    $("inputText").value = text;
+    await translateAll(text, "auto");
+  } catch (err) {
+    setStatus("OCR mudiyala: " + err.message);
+  }
+}
+
+$("photoInput").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  const img = $("photoPreview");
+  img.src = url;
+  img.classList.remove("hidden");
+  ocrAndTranslate(url);
+});
+
+function captureFrame(video) {
+  const canvas = $("captureCanvas");
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext("2d").drawImage(video, 0, 0);
+  return canvas;
+}
+
+/* Camera */
+let cameraStream = null;
+$("cameraStartBtn").addEventListener("click", async () => {
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    const video = $("cameraVideo");
+    video.srcObject = cameraStream;
+    video.classList.remove("hidden");
+    $("cameraCaptureBtn").disabled = false;
+    $("cameraStopBtn").disabled = false;
+  } catch {
+    setStatus("Camera open panna mudiyala. Permission Allow kudunga.");
+  }
+});
+$("cameraCaptureBtn").addEventListener("click", () => ocrAndTranslate(captureFrame($("cameraVideo"))));
+$("cameraStopBtn").addEventListener("click", () => {
+  if (cameraStream) cameraStream.getTracks().forEach((t) => t.stop());
+  cameraStream = null;
+  $("cameraVideo").classList.add("hidden");
+  $("cameraCaptureBtn").disabled = true;
+  $("cameraStopBtn").disabled = true;
+});
+
+/* Video upload */
+$("videoInput").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const video = $("uploadedVideo");
+  video.src = URL.createObjectURL(file);
+  video.classList.remove("hidden");
+  $("videoCaptureBtn").disabled = false;
+});
+$("videoCaptureBtn").addEventListener("click", () => ocrAndTranslate(captureFrame($("uploadedVideo"))));
+
+/* Screen share */
+let screenStream = null;
+$("screenStartBtn").addEventListener("click", async () => {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+    setStatus("Indha browser-la screen share support illa. Screenshot eduthu Photo mode use pannunga.");
+    return;
+  }
+  try {
+    screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+    const video = $("screenVideo");
+    video.srcObject = screenStream;
+    video.classList.remove("hidden");
+    $("screenCaptureBtn").disabled = false;
+    $("screenStopBtn").disabled = false;
+  } catch {
+    setStatus("Screen share start aagala.");
+  }
+});
+$("screenCaptureBtn").addEventListener("click", () => ocrAndTranslate(captureFrame($("screenVideo"))));
+$("screenStopBtn").addEventListener("click", () => {
+  if (screenStream) screenStream.getTracks().forEach((t) => t.stop());
+  screenStream = null;
+  $("screenVideo").classList.add("hidden");
+  $("screenCaptureBtn").disabled = true;
+  $("screenStopBtn").disabled = true;
+});
+
+/* ---------- YouTube embed ---------- */
+$("youtubeBtn").addEventListener("click", () => {
+  const raw = $("youtubeUrl").value.trim();
+  const match = raw.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/);
+  if (!match) { setStatus("Correct-aana YouTube link paste pannunga."); return; }
+  const wrap = $("youtubeWrap");
+  wrap.innerHTML = '<iframe src="https://www.youtube.com/embed/' + match[1] +
+    '?cc_load_policy=1" title="YouTube video" allowfullscreen></iframe>';
+  wrap.classList.remove("hidden");
+  setStatus("Video load aayiduchu. Subtitle text-a Type mode-la paste panna translation varum.");
+});

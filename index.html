@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Translation App — English · தமிழ் · Tanglish</title>
+<meta name="description" content="Translate between English, Tamil and Tanglish. Type, speak, or use a photo, camera, video, screen share or YouTube link." />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <h1>Translation App</h1>
+  <p>English · தமிழ் · Tanglish</p>
+</header>
+
+<main>
+  <nav class="tabs" id="tabs" aria-label="Translation modes">
+    <button data-mode="type" class="active">Type</button>
+    <button data-mode="mic">Mic-la pesunga</button>
+    <button data-mode="photo">Photo / Screenshot</button>
+    <button data-mode="camera">Camera Live</button>
+    <button data-mode="video">Video Upload</button>
+    <button data-mode="screen">Screen Share</button>
+    <button data-mode="youtube">YouTube Link</button>
+  </nav>
+
+  <section class="panel" id="panel-type">
+    <label for="inputText">Text inga type pannunga</label>
+    <textarea id="inputText" rows="4" placeholder="Example: Neenga eppadi irukkinga? / நீங்க எப்படி இருக்கீங்க? / How are you?"></textarea>
+    <div class="row">
+      <label>Input language
+        <select id="inputLang">
+          <option value="auto">Auto detect</option>
+          <option value="en">English</option>
+          <option value="ta">தமிழ் (Tamil)</option>
+          <option value="tanglish">Tanglish</option>
+        </select>
+      </label>
+      <label>Tone
+        <select id="tone">
+          <option value="casual">Casual</option>
+          <option value="respectful">Respectful</option>
+        </select>
+      </label>
+      <button id="translateBtn" class="primary">Translate</button>
+    </div>
+  </section>
+
+  <section class="panel hidden" id="panel-mic">
+    <p>Mic button tap panni Tamil illa English-la pesunga. Pesinadhu text-a varum, apram translate aagum.</p>
+    <div class="row">
+      <label>Pesura language
+        <select id="micLang">
+          <option value="ta-IN">தமிழ் (Tamil)</option>
+          <option value="en-IN">English (India)</option>
+          <option value="en-US">English (US)</option>
+        </select>
+      </label>
+      <button id="micBtn" class="primary">🎤 Mic start</button>
+    </div>
+    <p id="micStatus" class="status"></p>
+  </section>
+
+  <section class="panel hidden" id="panel-photo">
+    <p>Photo illa screenshot upload pannunga. Adhula irukkura text-a padichi translate pannum (OCR).</p>
+    <input type="file" id="photoInput" accept="image/*" />
+    <img id="photoPreview" class="preview hidden" alt="Uploaded photo preview" />
+  </section>
+
+  <section class="panel hidden" id="panel-camera">
+    <p>Camera start panni board, menu, book page pakkam pidikkavum. “Text padikkavum” tap panna andha frame-la irukkura text translate aagum.</p>
+    <video id="cameraVideo" class="preview hidden" autoplay playsinline muted></video>
+    <div class="row">
+      <button id="cameraStartBtn" class="primary">Camera start</button>
+      <button id="cameraCaptureBtn" disabled>Text padikkavum</button>
+      <button id="cameraStopBtn" disabled>Camera stop</button>
+    </div>
+  </section>
+
+  <section class="panel hidden" id="panel-video">
+    <p>Video upload pannunga. Play pannum bodhu “Subtitle padikkavum” tap panna, andha frame-la theriyura subtitle text translate aagum.</p>
+    <input type="file" id="videoInput" accept="video/*" />
+    <video id="uploadedVideo" class="preview hidden" controls playsinline></video>
+    <div class="row"><button id="videoCaptureBtn" disabled>Subtitle padikkavum</button></div>
+  </section>
+
+  <section class="panel hidden" id="panel-screen">
+    <p>Screen share panna, theriyura subtitle / text-a padichi keezha translation kaattum. (Phone browser-la screen share support illama irukkalam; appadi na screenshot eduthu Photo mode use pannunga.)</p>
+    <video id="screenVideo" class="preview hidden" autoplay playsinline muted></video>
+    <div class="row">
+      <button id="screenStartBtn" class="primary">Screen share start</button>
+      <button id="screenCaptureBtn" disabled>Text padikkavum</button>
+      <button id="screenStopBtn" disabled>Stop</button>
+    </div>
+  </section>
+
+  <section class="panel hidden" id="panel-youtube">
+    <p>YouTube link paste pannunga, video inga play aagum. Subtitle text-a copy panni Type mode-la paste panna translation varum — browser security nala YouTube caption-a direct-a edukka mudiyadhu.</p>
+    <div class="row">
+      <input type="url" id="youtubeUrl" placeholder="https://www.youtube.com/watch?v=..." />
+      <button id="youtubeBtn" class="primary">Video load</button>
+    </div>
+    <div id="youtubeWrap" class="preview hidden"></div>
+  </section>
+
+  <p id="status" class="status" role="status"></p>
+
+  <section class="results" aria-label="Translation results">
+    <article class="result">
+      <header><h2>Tanglish</h2>
+        <span>
+          <button data-copy="outTanglish">Copy</button>
+          <button data-speak="outTanglish" data-lang="en-IN">🔊 Kelunga</button>
+        </span>
+      </header>
+      <p id="outTanglish" class="out"></p>
+    </article>
+    <article class="result">
+      <header><h2>தமிழ்</h2>
+        <span>
+          <button data-copy="outTamil">Copy</button>
+          <button data-speak="outTamil" data-lang="ta-IN">🔊 Kelunga</button>
+        </span>
+      </header>
+      <p id="outTamil" class="out"></p>
+    </article>
+    <article class="result">
+      <header><h2>English</h2>
+        <span>
+          <button data-copy="outEnglish">Copy</button>
+          <button data-speak="outEnglish" data-lang="en-US">🔊 Listen</button>
+        </span>
+      </header>
+      <p id="outEnglish" class="out"></p>
+    </article>
+  </section>
+
+  <label class="voice-toggle">
+    <input type="checkbox" id="tanglishVoice" />
+    Tanglish voice — Kelunga tap panna Tanglish-a pesum
+  </label>
+
+  <section class="panel">
+    <h2>History</h2>
+    <ul id="history"></ul>
+    <button id="clearHistoryBtn">History clear</button>
+  </section>
+</main>
+
+<footer>
+  <p>Translation by the free MyMemory API · OCR by Tesseract.js · No API key, no account needed.</p>
+</footer>
+
+<canvas id="captureCanvas" class="hidden"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
