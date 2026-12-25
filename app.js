@@ -136,7 +136,7 @@ function detectLang(text) {
 async function translateViaGoogle(text, from, to) {
   const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
     from + "&tl=" + to + "&dt=t&q=" + encodeURIComponent(text);
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
   if (!res.ok) throw new Error("Google Translate error (" + res.status + ")");
   const data = await res.json();
   const translated = (data[0] || []).map((part) => part[0]).join("");
@@ -147,7 +147,7 @@ async function translateViaGoogle(text, from, to) {
 async function translateViaMyMemory(text, from, to) {
   const url = "https://api.mymemory.translated.net/get?q=" +
     encodeURIComponent(text) + "&langpair=" + from + "|" + to;
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
   if (!res.ok) throw new Error("MyMemory error (" + res.status + ")");
   const data = await res.json();
   const translated = data && data.responseData && data.responseData.translatedText;
@@ -195,6 +195,12 @@ let tanglishVoiceOn = false;
 const statusEl = $("status");
 
 function setStatus(msg) { statusEl.textContent = msg || ""; }
+window.addEventListener("error", (e) => {
+  setStatus("Error: " + (e.message || "edho thappu nadandhuruchu"));
+});
+window.addEventListener("unhandledrejection", (e) => {
+  setStatus("Error: " + ((e.reason && e.reason.message) || e.reason || "unknown"));
+});
 
 async function translateAll(rawText, forcedLang) {
   const text = (rawText || "").trim();

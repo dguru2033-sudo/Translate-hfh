@@ -55,6 +55,9 @@ public class MainActivity extends Activity {
         // The page is a local asset; it loads the OCR library and calls the
         // translation API over HTTPS.
         settings.setAllowUniversalAccessFromFileURLs(true);
+        // Never serve a cached copy of the bundled UI: after an APK
+        // update the phone must show the new version, not the old one.
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -131,7 +134,8 @@ public class MainActivity extends Activity {
                 new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO},
                 REQUEST_PERMISSIONS);
 
-        webView.loadUrl("https://translate.local/index.html");
+        webView.clearCache(true);
+        webView.loadUrl("https://translate.local/index.html?v=13");
     }
 
     /** Called from app.js: window.AndroidSpeech.start("ta-IN") */
