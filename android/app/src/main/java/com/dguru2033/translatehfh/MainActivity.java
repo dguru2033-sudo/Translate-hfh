@@ -143,7 +143,7 @@ public class MainActivity extends Activity {
                 REQUEST_PERMISSIONS);
 
         webView.clearCache(true);
-        webView.loadUrl("https://translate.local/index.html?v=15");
+        webView.loadUrl("https://translate.local/index.html?v=16");
     }
 
     /** Called from app.js: window.AndroidSpeech.start("ta-IN") */
@@ -175,6 +175,17 @@ public class MainActivity extends Activity {
                 tts.setLanguage(locale);
             }
             tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "translation");
+        }
+
+        /** Queue after the current sentence instead of interrupting it. */
+        @JavascriptInterface
+        public void speakQueued(String text, String languageTag) {
+            if (!ttsReady || text == null || text.trim().isEmpty()) return;
+            Locale locale = Locale.forLanguageTag(languageTag);
+            if (tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) {
+                tts.setLanguage(locale);
+            }
+            tts.speak(text, TextToSpeech.QUEUE_ADD, null, "translation");
         }
     }
 

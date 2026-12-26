@@ -161,6 +161,13 @@ async function getJson(url) {
   return res.json();
 }
 
+async function getText(url) {
+  if (window.AndroidHttp) return nativeGet(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return res.text();
+}
+
 async function translateViaGoogle(text, from, to) {
   const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
     from + "&tl=" + to + "&dt=t&q=" + encodeURIComponent(text);
@@ -253,6 +260,7 @@ async function translateAll(rawText, forcedLang) {
     $("outEnglish").textContent = english;
     saveHistory(text, tanglish, tamil, english);
     setStatus("");
+    if (tanglishVoiceOn) speakLong(tanglish, "en-IN");
   } catch (err) {
     setStatus("Sorry, translate panna mudiyala: " + err.message);
   }
@@ -382,6 +390,25 @@ function speak(text, lang) {
   const voice = speechSynthesis.getVoices().find((v) => v.lang && v.lang.startsWith(lang.slice(0, 2)));
   if (voice) utter.voice = voice;
   speechSynthesis.speak(utter);
+}
+
+function speakLong(text, lang) {
+  const clean = text.replace(/<<|>>|<|>/g, " ").replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
+  if (!clean) return;
+  const sentences = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
+  sentences.forEach((sentence, i) => {
+    const part = sentence.trim();
+    if (!part) return;
+    if (window.AndroidTTS) {
+      if (i === 0 || !window.AndroidTTS.speakQueued) window.AndroidTTS.speak(part, lang);
+      else window.AndroidTTS.speakQueued(part, lang);
+    } else {
+      if (i === 0) speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(part);
+      utter.lang = lang;
+      speechSynthesis.speak(utter);
+    }
+  });
 }
 
 document.querySelectorAll("[data-speak]").forEach((btn) => {
@@ -536,14 +563,96 @@ $("screenStopBtn").addEventListener("click", () => {
   $("screenStopBtn").disabled = true;
 });
 
-/* ---------- YouTube embed ---------- */
-$("youtubeBtn").addEventListener("click", () => {
+/* ---------- YouTube: caption fetch + translate + voice ---------- */
+function decodeEntities(str) {
+  return str.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&apos;/g, "'");
+}
+function parseCaptionTracks(xml) {
+  const tracks = [];
+  const trackRe = /<track\b([^>]*)\/>/g;
+  let m;
+  while ((m = trackRe.exec(xml)) !== null) {
+    const attrs = {};
+    const attrRe = /(\w+)="([^"]*)"/g;
+    let a;
+    while ((a = attrRe.exec(m[1])) !== null) attrs[a[1]] = decodeEntities(a[2]);
+    if (attrs.lang_code) tracks.push(attrs);
+  }
+  return tracks;
+}
+function pickCaptionTrack(tracks) {
+  const byLang = (prefix, kind) => tracks.find((t) =>
+    t.lang_code.toLowerCase().startsWith(prefix) && (kind ? t.kind === kind : t.kind !== "asr"));
+  return byLang("en") || byLang("en", "asr") || byLang("ta") || byLang("ta", "asr") || tracks[0];
+}
+function parseJson3Captions(jsonText) {
+  const data = JSON.parse(jsonText);
+  const lines = [];
+  (data.events || []).forEach((ev) => {
+    if (!ev.segs) return;
+    const line = ev.segs.map((seg) => seg.utf8 || "").join("").replace(/\s+/g, " ").trim();
+    if (line) lines.push(line);
+  });
+  return lines;
+}
+function parseSrv1Captions(xml) {
+  const lines = [];
+  const re = /<text\b[^>]*>([\s\S]*?)<\/text>/g;
+  let m;
+  while ((m = re.exec(xml)) !== null) {
+    const line = decodeEntities(m[1].replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
+    if (line) lines.push(line);
+  }
+  return lines;
+}
+async function fetchYoutubeCaptions(videoId) {
+  const listXml = await getText(
+    "https://www.youtube.com/api/timedtext?v=" + videoId + "&type=list");
+  const tracks = parseCaptionTracks(listXml || "");
+  if (!tracks.length) throw new Error("no-captions");
+  const track = pickCaptionTrack(tracks);
+  let base = "https://www.youtube.com/api/timedtext?v=" + videoId +
+    "&lang=" + encodeURIComponent(track.lang_code);
+  if (track.kind) base += "&kind=" + encodeURIComponent(track.kind);
+  if (track.name) base += "&name=" + encodeURIComponent(track.name);
+  let lines = [];
+  try { lines = parseJson3Captions(await getText(base + "&fmt=json3")); } catch { lines = []; }
+  if (!lines.length) lines = parseSrv1Captions(await getText(base + "&fmt=srv1"));
+  if (!lines.length) throw new Error("no-captions");
+  return { lines, lang: track.lang_code };
+}
+
+$("youtubeBtn").addEventListener("click", async () => {
   const raw = $("youtubeUrl").value.trim();
   const match = raw.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/);
   if (!match) { setStatus("Correct-aana YouTube link paste pannunga."); return; }
+  const videoId = match[1];
   const wrap = $("youtubeWrap");
-  wrap.innerHTML = '<iframe src="https://www.youtube.com/embed/' + match[1] +
+  wrap.innerHTML = '<iframe src="https://www.youtube.com/embed/' + videoId +
     '?cc_load_policy=1" title="YouTube video" allowfullscreen></iframe>';
   wrap.classList.remove("hidden");
-  setStatus("Video load aayiduchu. Subtitle text-a Type mode-la paste panna translation varum.");
+  $("youtubeCaptions").innerHTML = "";
+  setStatus("Caption edukkuren…");
+  try {
+    const { lines, lang } = await fetchYoutubeCaptions(videoId);
+    const fullText = lines.join(" ").replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
+    $("youtubeCaptions").innerHTML =
+      "<p><strong>Caption (" + escapeHtml(lang) + "):</strong></p><p>" +
+      escapeHtml(lines.slice(0, 30).join(" ")) + "</p>";
+    const toTranslate = fullText.slice(0, 4000);
+    if (fullText.length > 4000) {
+      setStatus("Caption perusu, mudhal pagudhiya translate pandren…");
+    }
+    await translateAll(toTranslate, lang.toLowerCase().startsWith("ta") ? "ta" : "en");
+    if (!tanglishVoiceOn) {
+      setStatus("Translation ready. Voice kekka Tanglish voice ON panni Kelunga tap pannunga.");
+    }
+  } catch (err) {
+    if (err.message === "no-captions") {
+      setStatus("Indha video-ku caption kidaikkala. CC / subtitle irukkura video try pannunga.");
+    } else {
+      setStatus("YouTube caption edukka mudiyala: " + err.message);
+    }
+  }
 });
