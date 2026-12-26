@@ -591,20 +591,40 @@ function parseJson3Captions(jsonText) {
   const lines = [];
   (data.events || []).forEach((ev) => {
     if (!ev.segs) return;
-    const line = ev.segs.map((seg) => seg.utf8 || "").join("").replace(/\s+/g, " ").trim();
-    if (line) lines.push(line);
+    const text = ev.segs.map((seg) => seg.utf8 || "").join("").replace(/\s+/g, " ").trim();
+    if (text) lines.push({ start: (ev.tStartMs || 0) / 1000, text });
   });
   return lines;
 }
 function parseSrv1Captions(xml) {
   const lines = [];
-  const re = /<text\b[^>]*>([\s\S]*?)<\/text>/g;
+  const re = /<text\b([^>]*)>([\s\S]*?)<\/text>/g;
   let m;
   while ((m = re.exec(xml)) !== null) {
-    const line = decodeEntities(m[1].replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
-    if (line) lines.push(line);
+    const startMatch = m[1].match(/start="([\d.]+)"/);
+    const text = decodeEntities(m[2].replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
+    if (text) lines.push({ start: startMatch ? parseFloat(startMatch[1]) : 0, text });
   }
   return lines;
+}
+// Merge short caption fragments into speakable lines of a few seconds.
+function mergeCaptionLines(lines) {
+  const merged = [];
+  let current = null;
+  lines.forEach((line) => {
+    const clean = line.text.replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
+    if (!clean) return;
+    if (!current) { current = { start: line.start, text: clean }; return; }
+    const span = line.start - current.start;
+    if (span < 4 && (current.text + " " + clean).length <= 110) {
+      current.text += " " + clean;
+    } else {
+      merged.push(current);
+      current = { start: line.start, text: clean };
+    }
+  });
+  if (current) merged.push(current);
+  return merged;
 }
 async function fetchYoutubeCaptions(videoId) {
   const listXml = await getText(
@@ -620,7 +640,90 @@ async function fetchYoutubeCaptions(videoId) {
   try { lines = parseJson3Captions(await getText(base + "&fmt=json3")); } catch { lines = []; }
   if (!lines.length) lines = parseSrv1Captions(await getText(base + "&fmt=srv1"));
   if (!lines.length) throw new Error("no-captions");
-  return { lines, lang: track.lang_code };
+  return { lines: mergeCaptionLines(lines), lang: track.lang_code };
+}
+
+let ytPlayer = null;
+let ytSyncTimer = null;
+let ytLines = [];
+let ytCurrentIndex = -1;
+let ytSpokenIndex = -1;
+
+function formatTime(sec) {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return m + ":" + String(s).padStart(2, "0");
+}
+function renderYtLine(index, time) {
+  const line = ytLines[index];
+  if (!line) return;
+  const tanglish = line.tanglish || "Translate aagudhu… konjam wait pannunga.";
+  $("youtubeCaptions").innerHTML =
+    '<div class="yt-line-card"><small>Ippo varra line · ' + formatTime(time) + "</small>" +
+    "<strong>" + escapeHtml(tanglish) + "</strong>" +
+    (line.tamil ? "<p>" + escapeHtml(line.tamil) + "</p>" : "") +
+    "<small>Original: " + escapeHtml(line.text) + "</small></div>";
+  if (line.tanglish) {
+    $("outTanglish").textContent = line.tanglish;
+    $("outTamil").textContent = line.tamil || "";
+    $("outEnglish").textContent = line.text;
+  }
+}
+async function pretranslateYtLines(lang) {
+  const from = lang.toLowerCase().startsWith("ta") ? "ta" : "en";
+  for (let i = 0; i < ytLines.length; i++) {
+    const line = ytLines[i];
+    try {
+      line.tamil = from === "ta" ? line.text : await translateText(line.text, "en", "ta");
+      line.tanglish = tamilToTanglish(line.tamil);
+    } catch {
+      line.tamil = "";
+      line.tanglish = line.text;
+    }
+    if (i === 7) setStatus("Ready! Play pannunga — translation time-kku varum.");
+    if (i === ytCurrentIndex) renderYtLine(i, line.start);
+  }
+  setStatus("Ready! Play pannunga — translation time-kku varum.");
+}
+function startYtSync() {
+  if (ytSyncTimer) clearInterval(ytSyncTimer);
+  ytSyncTimer = setInterval(() => {
+    if (!ytPlayer || typeof ytPlayer.getCurrentTime !== "function") return;
+    let time;
+    try { time = ytPlayer.getCurrentTime(); } catch { return; }
+    let index = -1;
+    for (let i = 0; i < ytLines.length; i++) {
+      if (ytLines[i].start <= time) index = i; else break;
+    }
+    if (index < 0) return;
+    if (index !== ytCurrentIndex) {
+      ytCurrentIndex = index;
+      renderYtLine(index, time);
+    }
+    const line = ytLines[index];
+    if (tanglishVoiceOn && line.tanglish && ytSpokenIndex !== index &&
+        time - line.start < 7) {
+      ytSpokenIndex = index;
+      speak(line.tanglish, "en-IN");
+    }
+  }, 500);
+}
+function loadYtPlayer(videoId) {
+  const wrap = $("youtubeWrap");
+  wrap.innerHTML = '<div id="ytPlayer"></div>';
+  wrap.classList.remove("hidden");
+  const create = () => {
+    ytPlayer = new window.YT.Player("ytPlayer", {
+      videoId,
+      playerVars: { cc_load_policy: 1, playsinline: 1 },
+      events: { onReady: startYtSync },
+    });
+  };
+  if (window.YT && window.YT.Player) { create(); return; }
+  window.onYouTubeIframeAPIReady = create;
+  const script = document.createElement("script");
+  script.src = "https://www.youtube.com/iframe_api";
+  document.head.appendChild(script);
 }
 
 $("youtubeBtn").addEventListener("click", async () => {
@@ -628,26 +731,18 @@ $("youtubeBtn").addEventListener("click", async () => {
   const match = raw.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/);
   if (!match) { setStatus("Correct-aana YouTube link paste pannunga."); return; }
   const videoId = match[1];
-  const wrap = $("youtubeWrap");
-  wrap.innerHTML = '<iframe src="https://www.youtube.com/embed/' + videoId +
-    '?cc_load_policy=1" title="YouTube video" allowfullscreen></iframe>';
-  wrap.classList.remove("hidden");
+  ytLines = [];
+  ytCurrentIndex = -1;
+  ytSpokenIndex = -1;
   $("youtubeCaptions").innerHTML = "";
-  setStatus("Caption edukkuren…");
+  loadYtPlayer(videoId);
+  setStatus("Subtitle edukuren… konjam wait pannunga.");
   try {
     const { lines, lang } = await fetchYoutubeCaptions(videoId);
-    const fullText = lines.join(" ").replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
-    $("youtubeCaptions").innerHTML =
-      "<p><strong>Caption (" + escapeHtml(lang) + "):</strong></p><p>" +
-      escapeHtml(lines.slice(0, 30).join(" ")) + "</p>";
-    const toTranslate = fullText.slice(0, 4000);
-    if (fullText.length > 4000) {
-      setStatus("Caption perusu, mudhal pagudhiya translate pandren…");
-    }
-    await translateAll(toTranslate, lang.toLowerCase().startsWith("ta") ? "ta" : "en");
-    if (!tanglishVoiceOn) {
-      setStatus("Translation ready. Voice kekka Tanglish voice ON panni Kelunga tap pannunga.");
-    }
+    ytLines = lines;
+    setStatus("Translation ready aagudhu… konjam wait pannunga. Ready aanadhum Play pannunga, appo dhaan time-kku varum.");
+    renderYtLine(0, 0);
+    pretranslateYtLines(lang);
   } catch (err) {
     if (err.message === "no-captions") {
       setStatus("Indha video-ku caption kidaikkala. CC / subtitle irukkura video try pannunga.");

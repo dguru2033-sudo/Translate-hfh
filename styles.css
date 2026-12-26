@@ -182,3 +182,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   button.primary { border-color: var(--periwinkle); }
   .history-card { background: var(--charcoal); }
 }
+
+.yt-line-card{border:2px solid var(--periwinkle,#8587d6);border-radius:16px;padding:16px;margin-top:12px;background:var(--panel,#fff)}
+.yt-line-card strong{display:block;font-size:1.5rem;line-height:1.25;margin:6px 0}
+.yt-line-card small{color:var(--muted,#666)}
