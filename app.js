@@ -222,6 +222,7 @@ function setStatus(msg) { statusEl.textContent = msg || ""; }
 window.addEventListener("error", (e) => {
   setStatus("Error: " + (e.message || "edho thappu nadandhuruchu"));
 });
+setStatus("Ready — type panni Translate pannunga.");
 window.addEventListener("unhandledrejection", (e) => {
   setStatus("Error: " + ((e.reason && e.reason.message) || e.reason || "unknown"));
 });
