@@ -291,7 +291,7 @@ async function translateAll(rawText, forcedLang) {
     $("outEnglish").textContent = english;
     saveHistory(text, tanglish, tamil, english);
     setStatus("");
-    if (tanglishVoiceOn) speakLong(tanglish, "en-IN");
+    if (tanglishVoiceOn) speakLong(tamil, "ta-IN");
   } catch (err) {
     setStatus("Sorry, translate panna mudiyala: " + err.message);
   }
@@ -381,7 +381,7 @@ wirePills("langPills", "data-lang", (v) => { selectedLang = v; });
 wirePills("tonePills", "data-tone", (v) => { selectedTone = v; });
 
 function updateCharCount() {
-  $("charCount").textContent = $("inputText").value.length + "/2000";
+  $("charCount").textContent = $("inputText").value.length + " / 2000 ezhuthu";
 }
 $("inputText").addEventListener("input", updateCharCount);
 updateCharCount();
@@ -489,11 +489,24 @@ $("micBtn").addEventListener("click", () => {
 });
 
 /* ---------- OCR (photo, camera, video frame, screen) ---------- */
+let tesseractLoading = null;
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve();
+  if (tesseractLoading) return tesseractLoading;
+  tesseractLoading = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    const timer = setTimeout(() => reject(new Error("OCR library load aagala")), 30000);
+    script.onload = () => { clearTimeout(timer); resolve(); };
+    script.onerror = () => { clearTimeout(timer); tesseractLoading = null; reject(new Error("OCR library load aagala")); };
+    document.head.appendChild(script);
+  });
+  return tesseractLoading;
+}
 async function ocrAndTranslate(source) {
-  if (typeof Tesseract === "undefined") {
-    setStatus("OCR load aagala. Internet check panni refresh pannunga.");
-    return;
-  }
+  setStatus("OCR library load aagudhu…");
+  try { await loadTesseract(); }
+  catch { setStatus("OCR load aagala. Internet check panni marubadiyum try pannunga."); return; }
   setStatus("Text padichitu irukku (OCR)… konjam neram aagum.");
   try {
     const { data } = await Tesseract.recognize(source, "eng+tam", {
@@ -668,10 +681,16 @@ function parseInnertubeTracks(data) {
   }));
 }
 async function fetchInnertubeTracks(videoId) {
+  let visitorData = "";
+  try {
+    const watch = await getText("https://www.youtube.com/watch?v=" + videoId);
+    const vm = watch.match(/"visitorData":"([^"]+)"/);
+    if (vm) visitorData = vm[1];
+  } catch { /* continue without */ }
   const clients = [
-    { clientName: "ANDROID", clientVersion: "19.09.37", androidSdkVersion: 30, hl: "en", gl: "US" },
-    { clientName: "IOS", clientVersion: "19.09.3", deviceModel: "iPhone16,2", hl: "en", gl: "US" },
-    { clientName: "WEB", clientVersion: "2.20241201.00.00", hl: "en", gl: "US" },
+    { clientName: "ANDROID_VR", clientVersion: "1.65.10", deviceMake: "Oculus", deviceModel: "Quest 3", androidSdkVersion: 32, hl: "en", gl: "US", visitorData },
+    { clientName: "IOS", clientVersion: "20.10.4", deviceModel: "iPhone16,2", hl: "en", gl: "US", visitorData },
+    { clientName: "ANDROID", clientVersion: "20.10.38", androidSdkVersion: 30, hl: "en", gl: "US", visitorData },
   ];
   let lastError = null;
   for (const client of clients) {
@@ -777,9 +796,7 @@ async function fetchPipedCaptions(videoId, progress) {
 
 async function fetchYoutubeCaptions(videoId, onProgress) {
   const progress = onProgress || (() => {});
-  try { return await fetchInvidiousCaptions(videoId, progress); } catch { /* next */ }
-  try { return await fetchPipedCaptions(videoId, progress); } catch { /* next */ }
-  // InnerTube player API (what the YouTube app itself uses).
+  // InnerTube player API first (Library app vazhi), proxies fallback.
   try {
     progress("YouTube caption edukuren…");
     const tracks = await fetchInnertubeTracks(videoId);
@@ -797,7 +814,9 @@ async function fetchYoutubeCaptions(videoId, onProgress) {
   } catch (err) {
     progress("Mudhal vazhi work aagala (" + err.message + "), innoru vazhi try pandren…");
   }
-  // 2) Public timedtext endpoint fallback.
+  try { return await fetchInvidiousCaptions(videoId, progress); } catch { /* next */ }
+  try { return await fetchPipedCaptions(videoId, progress); } catch { /* next */ }
+  // Public timedtext endpoint fallback.
   const listXml = await getText(
     "https://www.youtube.com/api/timedtext?v=" + videoId + "&type=list");
   const tracks = parseCaptionTracks(listXml || "");
@@ -842,18 +861,25 @@ function renderYtLine(index, time) {
 }
 async function pretranslateYtLines(lang) {
   const from = lang.toLowerCase().startsWith("ta") ? "ta" : "en";
-  for (let i = 0; i < ytLines.length; i++) {
-    const line = ytLines[i];
-    try {
-      line.tamil = from === "ta" ? line.text : await translateText(line.text, "en", "ta");
-      line.tanglish = tamilToTanglish(line.tamil);
-    } catch {
-      line.tamil = "";
-      line.tanglish = line.text;
+  let done = 0;
+  let next = 0;
+  async function worker() {
+    while (next < ytLines.length) {
+      const i = next++;
+      const line = ytLines[i];
+      try {
+        line.tamil = from === "ta" ? line.text : await translateText(line.text, "en", "ta");
+        line.tanglish = tamilToTanglish(line.tamil);
+      } catch {
+        line.tamil = "";
+        line.tanglish = line.text;
+      }
+      done++;
+      if (done === 8) setStatus("Ready! Play pannunga — translation time-kku varum.");
+      if (i === ytCurrentIndex) renderYtLine(i, line.start);
     }
-    if (i === 7) setStatus("Ready! Play pannunga — translation time-kku varum.");
-    if (i === ytCurrentIndex) renderYtLine(i, line.start);
   }
+  await Promise.all([worker(), worker(), worker()]);
   setStatus("Ready! Play pannunga — translation time-kku varum.");
 }
 function startYtSync() {
@@ -875,7 +901,7 @@ function startYtSync() {
     if (tanglishVoiceOn && line.tanglish && ytSpokenIndex !== index &&
         time - line.start < 7) {
       ytSpokenIndex = index;
-      speak(line.tanglish, "en-IN");
+      speak(line.tamil || line.tanglish, "ta-IN");
     }
   }, 500);
 }
