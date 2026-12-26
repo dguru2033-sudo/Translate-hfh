@@ -161,6 +161,37 @@ async function getJson(url) {
   return res.json();
 }
 
+function nativePost(url, body) {
+  return new Promise((resolve, reject) => {
+    const id = "cb" + (++httpCallbackSeq);
+    const timer = setTimeout(() => {
+      delete window.__httpCallbacks[id];
+      reject(new Error("Network timeout"));
+    }, 20000);
+    window.__httpCallbacks[id] = (responseBody, error) => {
+      clearTimeout(timer);
+      delete window.__httpCallbacks[id];
+      if (error) reject(new Error(error));
+      else resolve(responseBody);
+    };
+    window.AndroidHttp.post(url, body, id);
+  });
+}
+async function postJson(url, payload) {
+  const body = JSON.stringify(payload);
+  if (window.AndroidHttp && window.AndroidHttp.post) {
+    return JSON.parse(await nativePost(url, body));
+  }
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body,
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return res.json();
+}
+
 async function getText(url) {
   if (window.AndroidHttp) return nativeGet(url);
   const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
@@ -626,7 +657,58 @@ function mergeCaptionLines(lines) {
   if (current) merged.push(current);
   return merged;
 }
-async function fetchYoutubeCaptions(videoId) {
+function parseInnertubeTracks(data) {
+  const renderer = data && data.captions &&
+    data.captions.playerCaptionsTracklistRenderer;
+  const tracks = (renderer && renderer.captionTracks) || [];
+  return tracks.filter((t) => t.baseUrl && t.languageCode).map((t) => ({
+    lang_code: t.languageCode,
+    kind: t.kind || "",
+    baseUrl: t.baseUrl,
+  }));
+}
+async function fetchInnertubeTracks(videoId) {
+  const clients = [
+    { clientName: "ANDROID", clientVersion: "19.09.37", androidSdkVersion: 30, hl: "en", gl: "US" },
+    { clientName: "IOS", clientVersion: "19.09.3", deviceModel: "iPhone16,2", hl: "en", gl: "US" },
+    { clientName: "WEB", clientVersion: "2.20241201.00.00", hl: "en", gl: "US" },
+  ];
+  let lastError = null;
+  for (const client of clients) {
+    try {
+      const data = await postJson(
+        "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+        { context: { client }, videoId });
+      const tracks = parseInnertubeTracks(data);
+      if (tracks.length) return tracks;
+      lastError = new Error("no tracks from " + client.clientName);
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError || new Error("no-captions");
+}
+async function fetchYoutubeCaptions(videoId, onProgress) {
+  const progress = onProgress || (() => {});
+  // 1) InnerTube player API (what the YouTube app itself uses).
+  try {
+    progress("YouTube caption edukuren…");
+    const tracks = await fetchInnertubeTracks(videoId);
+    const track = pickCaptionTrack(tracks);
+    progress("Caption kedachuduchu (" + track.lang_code + "), lines edukuren…");
+    const url = track.baseUrl.replace(/([?&])fmt=[^&]*/, "$1fmt=json3") +
+      (track.baseUrl.includes("fmt=") ? "" : "&fmt=json3");
+    let lines = [];
+    try { lines = parseJson3Captions(await getText(url)); } catch { lines = []; }
+    if (!lines.length) {
+      lines = parseSrv1Captions(await getText(track.baseUrl));
+    }
+    if (lines.length) return { lines: mergeCaptionLines(lines), lang: track.lang_code };
+    progress("Caption lines varala, innoru vazhi try pandren…");
+  } catch (err) {
+    progress("Mudhal vazhi work aagala (" + err.message + "), innoru vazhi try pandren…");
+  }
+  // 2) Public timedtext endpoint fallback.
   const listXml = await getText(
     "https://www.youtube.com/api/timedtext?v=" + videoId + "&type=list");
   const tracks = parseCaptionTracks(listXml || "");
@@ -738,9 +820,9 @@ $("youtubeBtn").addEventListener("click", async () => {
   loadYtPlayer(videoId);
   setStatus("Subtitle edukuren… konjam wait pannunga.");
   try {
-    const { lines, lang } = await fetchYoutubeCaptions(videoId);
+    const { lines, lang } = await fetchYoutubeCaptions(videoId, (msg) => setStatus(msg));
     ytLines = lines;
-    setStatus("Translation ready aagudhu… konjam wait pannunga. Ready aanadhum Play pannunga, appo dhaan time-kku varum.");
+    setStatus(lines.length + " lines kedachuduchu. Translation ready aagudhu… Ready aanadhum Play pannunga.");
     renderYtLine(0, 0);
     pretranslateYtLines(lang);
   } catch (err) {

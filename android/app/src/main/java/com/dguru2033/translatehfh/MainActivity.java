@@ -143,7 +143,7 @@ public class MainActivity extends Activity {
                 REQUEST_PERMISSIONS);
 
         webView.clearCache(true);
-        webView.loadUrl("https://translate.local/index.html?v=17");
+        webView.loadUrl("https://translate.local/index.html?v=18");
     }
 
     /** Called from app.js: window.AndroidSpeech.start("ta-IN") */
@@ -196,7 +196,17 @@ public class MainActivity extends Activity {
      */
     public class HttpBridge {
         @JavascriptInterface
-        public void get(final String urlString, final String callbackId) {
+        public void get(String urlString, String callbackId) {
+            request(urlString, null, callbackId);
+        }
+
+        @JavascriptInterface
+        public void post(String urlString, String body, String callbackId) {
+            request(urlString, body, callbackId);
+        }
+
+        private void request(final String urlString, final String requestBody,
+                             final String callbackId) {
             new Thread(() -> {
                 String body = null;
                 String error = null;
@@ -206,6 +216,14 @@ public class MainActivity extends Activity {
                     conn.setConnectTimeout(15000);
                     conn.setReadTimeout(15000);
                     conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Android)");
+                    if (requestBody != null) {
+                        conn.setRequestMethod("POST");
+                        conn.setDoOutput(true);
+                        conn.setRequestProperty("Content-Type", "application/json");
+                        java.io.OutputStream out = conn.getOutputStream();
+                        out.write(requestBody.getBytes(StandardCharsets.UTF_8));
+                        out.close();
+                    }
                     int code = conn.getResponseCode();
                     InputStream stream = code >= 200 && code < 300
                             ? conn.getInputStream() : conn.getErrorStream();
