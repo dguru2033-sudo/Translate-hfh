@@ -149,7 +149,8 @@ public class MainActivity extends Activity {
                 REQUEST_PERMISSIONS);
 
         webView.clearCache(true);
-        webView.loadUrl("https://translate.local/index.html?v=27");
+        webView.loadUrl("https://translate.local/index.html?v=28");
+        handleAction(getIntent());
     }
 
     /** Called from app.js: window.AndroidSpeech.start("ta-IN") */
@@ -262,6 +263,21 @@ public class MainActivity extends Activity {
         webView.evaluateJavascript(
                 "window.__onAndroidSpeech && window.__onAndroidSpeech('" + escaped + "')",
                 null);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleAction(intent);
+    }
+
+    private void handleAction(Intent intent) {
+        if (intent != null && "start_screen_voice".equals(intent.getStringExtra("action"))) {
+            MediaProjectionManager manager = (MediaProjectionManager)
+                    getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+            startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_SCREEN);
+        }
     }
 
     @Override

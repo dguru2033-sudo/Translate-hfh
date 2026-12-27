@@ -117,7 +117,7 @@ public class ScreenVoiceService extends Service {
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 imageReader.getSurface(), null, handler);
 
-        handler.postDelayed(this::captureLoop, 1200);
+        handler.postDelayed(this::captureLoop, 4000);
         return START_STICKY;
     }
 
@@ -151,9 +151,10 @@ public class ScreenVoiceService extends Service {
             Bitmap bitmap = imageToBitmap(image);
             if (bitmap == null) return;
             // Subtitles sit in the lower half of the screen.
+            int cropTop = (int) (bitmap.getHeight() * 0.62);
             Bitmap lower = Bitmap.createBitmap(
-                    bitmap, 0, bitmap.getHeight() / 2,
-                    bitmap.getWidth(), bitmap.getHeight() / 2);
+                    bitmap, 0, cropTop,
+                    bitmap.getWidth(), bitmap.getHeight() - cropTop);
             if (!ocrReady) return;
             busy = true;
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -210,8 +211,9 @@ public class ScreenVoiceService extends Service {
         @JavascriptInterface
         public void onText(String raw) {
             busy = false;
-            String text = clean(raw);
-            if (text.length() >= 4 && !text.equalsIgnoreCase(lastSpoken)) {
+            String text = subtitleOnly(raw);
+            if (text.length() >= 8 && !text.equalsIgnoreCase(lastSpoken)
+                    && !similar(text, lastSpoken)) {
                 lastSpoken = text;
                 translateAndSpeak(text);
             }
@@ -239,6 +241,80 @@ public class ScreenVoiceService extends Service {
                 .trim();
     }
 
+
+    /** Keep only lines that look like subtitles, not app UI text. */
+    private String subtitleOnly(String raw) {
+        if (raw == null) return "";
+        StringBuilder kept = new StringBuilder();
+        for (String line : raw.split("\n")) {
+            String t = clean(line);
+            if (t.length() < 8) continue;
+            int letters = 0;
+            int spaces = 0;
+            for (char c : t.toCharArray()) {
+                if (Character.isLetter(c)) letters++;
+                if (c == ' ') spaces++;
+            }
+            if (letters < t.length() * 0.7 || spaces < 1) continue;
+            String low = t.toLowerCase(Locale.ENGLISH);
+            if (low.contains("subscribe") || low.contains("views")
+                    || low.contains("like") || low.contains("share")
+                    || low.contains("comment") || low.contains("download")
+                    || low.contains("screen voice") || low.contains("translate")) continue;
+            if (kept.length() > 0) kept.append(' ');
+            kept.append(t);
+        }
+        return kept.toString().trim();
+    }
+
+    private boolean similar(String a, String b) {
+        if (b == null || b.isEmpty()) return false;
+        String x = a.toLowerCase(Locale.ENGLISH);
+        String y = b.toLowerCase(Locale.ENGLISH);
+        return x.contains(y) || y.contains(x);
+    }
+
+    /** Tamil script to Tanglish (Roman) so the voice reads Tanglish. */
+    private String tamilToTanglish(String tamil) {
+        String[] vowels = {"a", "aa", "i", "ee", "u", "oo", "e", "ae", "ai", "o", "oa", "au"};
+        String[] signs = {"", "aa", "i", "ee", "u", "oo", "e", "ae", "ai", "o", "oa", "au"};
+        String consonants = "\u0b95\u0b99\u0b9a\u0b9e\u0b9f\u0ba3\u0ba4\u0ba8\u0baa\u0bae\u0baf\u0bb0\u0bb2\u0bb5\u0bb4\u0bb3\u0bb1\u0ba9\u0b9c\u0bb7\u0bb8\u0bb9";
+        String[] cons = {"k", "ng", "s", "nj", "t", "n", "th", "n", "p", "m",
+                "y", "r", "l", "v", "zh", "l", "r", "n", "j", "sh", "s", "h"};
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < tamil.length(); i++) {
+            char c = tamil.charAt(i);
+            int vi = "\u0b85\u0b86\u0b87\u0b88\u0b89\u0b8a\u0b8e\u0b8f\u0b90\u0b92\u0b93\u0b94".indexOf(c);
+            if (vi >= 0) {
+                out.append(vowels[vi]);
+                continue;
+            }
+            int ci = consonants.indexOf(c);
+            if (ci >= 0) {
+                out.append(cons[ci]);
+                char next = i + 1 < tamil.length() ? tamil.charAt(i + 1) : 0;
+                if (next == '\u0bcd') {
+                    i++;
+                } else {
+                    int si = "\u0bbe\u0bbf\u0bc0\u0bc1\u0bc2\u0bc6\u0bc7\u0bc8\u0bca\u0bcb\u0bcc".indexOf(next);
+                    if (si >= 0) {
+                        out.append(signs[si + 1]);
+                        i++;
+                    } else {
+                        out.append('a');
+                    }
+                }
+                continue;
+            }
+            if (c == '\u0b83') {
+                out.append("ah");
+                continue;
+            }
+            out.append(c);
+        }
+        return out.toString();
+    }
+
     private void translateAndSpeak(String text) {
         new Thread(() -> {
             try {
@@ -261,8 +337,10 @@ public class ScreenVoiceService extends Service {
                 for (int i = 0; i < segments.length(); i++) {
                     tamil.append(segments.getJSONArray(i).optString(0));
                 }
-                String spoken = tamil.toString().trim();
+                String spoken = tamilToTanglish(tamil.toString().trim());
                 if (!spoken.isEmpty() && ttsReady) {
+                    tts.setLanguage(new Locale("en", "IN"));
+                    tts.setSpeechRate(0.95f);
                     tts.speak(spoken, TextToSpeech.QUEUE_ADD, null, "screen-line");
                 }
             } catch (Exception ignored) {
