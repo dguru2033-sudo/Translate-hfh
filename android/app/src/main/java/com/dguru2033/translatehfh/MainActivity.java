@@ -149,7 +149,7 @@ public class MainActivity extends Activity {
                 REQUEST_PERMISSIONS);
 
         webView.clearCache(true);
-        webView.loadUrl("https://translate.local/index.html?v=24");
+        webView.loadUrl("https://translate.local/index.html?v=25");
     }
 
     /** Called from app.js: window.AndroidSpeech.start("ta-IN") */
