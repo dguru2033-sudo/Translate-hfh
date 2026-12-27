@@ -149,7 +149,7 @@ public class MainActivity extends Activity {
                 REQUEST_PERMISSIONS);
 
         webView.clearCache(true);
-        webView.loadUrl("https://translate.local/index.html?v=23");
+        webView.loadUrl("https://translate.local/index.html?v=24");
     }
 
     /** Called from app.js: window.AndroidSpeech.start("ta-IN") */
@@ -284,6 +284,10 @@ public class MainActivity extends Activity {
                     startForegroundService(service);
                 } else {
                     startService(service);
+                }
+                // Floating icon stays at the side while screen voice runs.
+                if (Settings.canDrawOverlays(this)) {
+                    startService(new Intent(this, FloatingService.class));
                 }
             }
         } else if (requestCode == REQUEST_FILE) {
