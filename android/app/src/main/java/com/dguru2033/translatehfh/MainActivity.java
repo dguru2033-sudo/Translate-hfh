@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
 import android.webkit.JavascriptInterface;
@@ -135,6 +136,7 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new SpeechBridge(), "AndroidSpeech");
         webView.addJavascriptInterface(new TtsBridge(), "AndroidTTS");
         webView.addJavascriptInterface(new HttpBridge(), "AndroidHttp");
+        webView.addJavascriptInterface(new FloatingBridge(), "AndroidFloating");
 
         tts = new TextToSpeech(this, status -> ttsReady = status == TextToSpeech.SUCCESS);
 
@@ -143,7 +145,7 @@ public class MainActivity extends Activity {
                 REQUEST_PERMISSIONS);
 
         webView.clearCache(true);
-        webView.loadUrl("https://translate.local/index.html?v=21");
+        webView.loadUrl("https://translate.local/index.html?v=22");
     }
 
     /** Called from app.js: window.AndroidSpeech.start("ta-IN") */
@@ -297,5 +299,24 @@ public class MainActivity extends Activity {
             tts.shutdown();
         }
         super.onDestroy();
+    }
+
+    public class FloatingBridge {
+        @JavascriptInterface
+        public String start() {
+            if (!Settings.canDrawOverlays(MainActivity.this)) {
+                Intent ask = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:" + getPackageName()));
+                startActivity(ask);
+                return "permission";
+            }
+            startService(new Intent(MainActivity.this, FloatingService.class));
+            return "started";
+        }
+
+        @JavascriptInterface
+        public void stop() {
+            stopService(new Intent(MainActivity.this, FloatingService.class));
+        }
     }
 }

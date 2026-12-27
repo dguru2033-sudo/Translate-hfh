@@ -948,3 +948,17 @@ $("youtubeBtn").addEventListener("click", async () => {
     }
   }
 });
+
+/* ---------- Floating icon (APK only) ---------- */
+$("floatingIcon").addEventListener("click", () => {
+  if (!window.AndroidFloating) {
+    setStatus("Floating icon phone app-la dhaan varum. APK install panni try pannunga.");
+    return;
+  }
+  const result = window.AndroidFloating.start();
+  if (result === "permission") {
+    setStatus("Permission screen varum — 'Display over other apps' Allow kuduthu, app-ku thirumba vandhu marubadiyum ON pannunga.");
+  } else {
+    setStatus("Floating icon ON aayiduchu. Vera app ponalum icon theriyum, tap panna translate open aagum. Remove panna icon-a long press pannunga.");
+  }
+});

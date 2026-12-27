@@ -202,7 +202,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 <body>
 <main>
   <h1>Enna translate pannanum?</h1>
-  <p class="sub">Tanglish, தமிழ், English — moonume orey time-la varum. Kila oru vazhi select pannunga. (v2.1)</p>
+  <p class="sub">Tanglish, தமிழ், English — moonume orey time-la varum. Kila oru vazhi select pannunga. (v2.2)</p>
   <div class="segment-bar" aria-hidden="true"><span></span><span></span><span></span></div>
 
   <nav class="modes" id="tabs" aria-label="Translation modes">
@@ -242,6 +242,14 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
     </span>
     <span class="voice-text"><strong>Tanglish voice</strong><small>ON panna translation-a saththama kelkkalam</small></span>
     <button id="tanglishVoice" class="toggle-pill" aria-pressed="false">OFF</button>
+  </section>
+
+    <section class="voice-card">
+    <span class="voice-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8.5 10.5h7M9 14.5h6"/></svg>
+    </span>
+    <span class="voice-text"><strong>Floating icon</strong><small>Vera app use pannum bodhum screen-la icon irukkum</small></span>
+    <button id="floatingIcon" class="toggle-pill" aria-pressed="false">ON pannunga</button>
   </section>
 
   <ol class="steps">
@@ -1327,6 +1335,20 @@ $("youtubeBtn").addEventListener("click", async () => {
     } else {
       setStatus("YouTube caption edukka mudiyala: " + err.message);
     }
+  }
+});
+
+/* ---------- Floating icon (APK only) ---------- */
+$("floatingIcon").addEventListener("click", () => {
+  if (!window.AndroidFloating) {
+    setStatus("Floating icon phone app-la dhaan varum. APK install panni try pannunga.");
+    return;
+  }
+  const result = window.AndroidFloating.start();
+  if (result === "permission") {
+    setStatus("Permission screen varum — 'Display over other apps' Allow kuduthu, app-ku thirumba vandhu marubadiyum ON pannunga.");
+  } else {
+    setStatus("Floating icon ON aayiduchu. Vera app ponalum icon theriyum, tap panna translate open aagum. Remove panna icon-a long press pannunga.");
   }
 });
 
