@@ -4,14 +4,14 @@ plugins {
 
 android {
     namespace "com.dguru2033.translatehfh"
-    compileSdk 35
+    compileSdk 34
 
     defaultConfig {
         applicationId "com.dguru2033.translatehfh"
         minSdk 24
-        targetSdk 35
-        versionCode 17
-        versionName "2.6"
+        targetSdk 34
+        versionCode 18
+        versionName "2.7"
     }
 
     buildTypes {
@@ -23,10 +23,6 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-}
-
-dependencies {
-    implementation "com.google.android.gms:play-services-mlkit-text-recognition:19.0.1"
 }
 
 // The web app lives in the repository root (index.html, styles.css, app.js).

@@ -23,10 +23,13 @@ import android.speech.tts.TextToSpeech;
 import android.util.DisplayMetrics;
 import android.view.WindowManager;
 
-import com.google.mlkit.vision.common.InputImage;
-import com.google.mlkit.vision.text.TextRecognition;
-import com.google.mlkit.vision.text.TextRecognizer;
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+import android.os.Looper;
+import android.util.Base64;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+
+import java.io.ByteArrayOutputStream;
 
 import org.json.JSONArray;
 
@@ -51,7 +54,8 @@ public class ScreenVoiceService extends Service {
     private ImageReader imageReader;
     private HandlerThread thread;
     private Handler handler;
-    private TextRecognizer recognizer;
+    private WebView ocrView;
+    private boolean ocrReady = false;
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private boolean busy = false;
@@ -89,7 +93,7 @@ public class ScreenVoiceService extends Service {
         thread.start();
         handler = new Handler(thread.getLooper());
 
-        recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        setupOcrView();
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
                 tts.setLanguage(new Locale("ta", "IN"));
@@ -150,20 +154,67 @@ public class ScreenVoiceService extends Service {
             Bitmap lower = Bitmap.createBitmap(
                     bitmap, 0, bitmap.getHeight() / 2,
                     bitmap.getWidth(), bitmap.getHeight() / 2);
+            if (!ocrReady) return;
             busy = true;
-            recognizer.process(InputImage.fromBitmap(lower, 0))
-                    .addOnSuccessListener(result -> {
-                        String text = clean(result.getText());
-                        if (text.length() >= 4 && !text.equalsIgnoreCase(lastSpoken)) {
-                            lastSpoken = text;
-                            translateAndSpeak(text);
-                        }
-                    })
-                    .addOnCompleteListener(task -> busy = false);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            lower.compress(Bitmap.CompressFormat.JPEG, 80, out);
+            String base64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+            new Handler(Looper.getMainLooper()).post(() ->
+                    ocrView.evaluateJavascript(
+                            "window.ocrImage('data:image/jpeg;base64," + base64 + "')", null));
+            handler.postDelayed(() -> busy = false, 20000);
         } catch (Exception ignored) {
             busy = false;
         } finally {
             if (image != null) image.close();
+        }
+    }
+
+
+    /** OCR without ML Kit: Tesseract.js inside a hidden WebView. */
+    private void setupOcrView() {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            ocrView = new WebView(this);
+            WebSettings settings = ocrView.getSettings();
+            settings.setJavaScriptEnabled(true);
+            settings.setDomStorageEnabled(true);
+            ocrView.addJavascriptInterface(new OcrBridge(), "AndroidOcr");
+            String html = "<html><head><meta charset='utf-8'>"
+                    + "<script src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'></script>"
+                    + "</head><body><script>"
+                    + "let worker=null;"
+                    + "async function init(){"
+                    + " worker=await Tesseract.createWorker('eng',1,{"
+                    + "  workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js',"
+                    + "  corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5',"
+                    + "  langPath:'https://tessdata.projectnaptha.com/4.0.0'});"
+                    + " AndroidOcr.onReady();}"
+                    + "window.ocrImage=async function(src){"
+                    + " try{ if(!worker) await init();"
+                    + "  const r=await worker.recognize(src);"
+                    + "  AndroidOcr.onText(r.data.text||'');"
+                    + " }catch(e){ AndroidOcr.onText(''); }};"
+                    + "init();"
+                    + "</script></body></html>";
+            ocrView.loadDataWithBaseURL("https://translate.local/", html,
+                    "text/html", "UTF-8", null);
+        });
+    }
+
+    public class OcrBridge {
+        @JavascriptInterface
+        public void onReady() {
+            ocrReady = true;
+        }
+
+        @JavascriptInterface
+        public void onText(String raw) {
+            busy = false;
+            String text = clean(raw);
+            if (text.length() >= 4 && !text.equalsIgnoreCase(lastSpoken)) {
+                lastSpoken = text;
+                translateAndSpeak(text);
+            }
         }
     }
 
@@ -229,7 +280,9 @@ public class ScreenVoiceService extends Service {
             projection.stop();
             projection = null;
         }
-        if (recognizer != null) recognizer.close();
+        if (ocrView != null) {
+            new Handler(Looper.getMainLooper()).post(() -> ocrView.destroy());
+        }
         if (tts != null) {
             tts.stop();
             tts.shutdown();
