@@ -962,3 +962,25 @@ $("floatingIcon").addEventListener("click", () => {
     setStatus("Floating icon ON aayiduchu. Vera app ponalum icon theriyum, tap panna translate open aagum. Remove panna icon-a long press pannunga.");
   }
 });
+
+/* ---------- Screen Share Voice (APK only) ---------- */
+let screenVoiceOn = false;
+$("screenVoice").addEventListener("click", () => {
+  if (!window.AndroidScreenShare) {
+    setStatus("Screen Share Voice phone app-la dhaan varum. APK install panni try pannunga.");
+    return;
+  }
+  if (screenVoiceOn) {
+    window.AndroidScreenShare.stop();
+    screenVoiceOn = false;
+    $("screenVoice").textContent = "ON pannunga";
+    $("screenVoice").setAttribute("aria-pressed", "false");
+    setStatus("Screen Share Voice OFF aayiduchu.");
+  } else {
+    window.AndroidScreenShare.start();
+    screenVoiceOn = true;
+    $("screenVoice").textContent = "OFF pannunga";
+    $("screenVoice").setAttribute("aria-pressed", "true");
+    setStatus("Screen share permission Allow kudunga. Apram video play pannunga — subtitle-a padichu voice mattum pesum, text screen-la varadhu.");
+  }
+});

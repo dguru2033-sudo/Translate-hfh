@@ -7,6 +7,8 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.media.projection.MediaProjectionManager;
+import android.content.Context;
 import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
 import android.webkit.JavascriptInterface;
@@ -42,6 +44,7 @@ public class MainActivity extends Activity {
     private static final int REQUEST_PERMISSIONS = 1;
     private static final int REQUEST_SPEECH = 2;
     private static final int REQUEST_FILE = 3;
+    private static final int REQUEST_SCREEN = 4;
 
     private WebView webView;
     private TextToSpeech tts;
@@ -137,6 +140,7 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new TtsBridge(), "AndroidTTS");
         webView.addJavascriptInterface(new HttpBridge(), "AndroidHttp");
         webView.addJavascriptInterface(new FloatingBridge(), "AndroidFloating");
+        webView.addJavascriptInterface(new ScreenBridge(), "AndroidScreenShare");
 
         tts = new TextToSpeech(this, status -> ttsReady = status == TextToSpeech.SUCCESS);
 
@@ -145,7 +149,7 @@ public class MainActivity extends Activity {
                 REQUEST_PERMISSIONS);
 
         webView.clearCache(true);
-        webView.loadUrl("https://translate.local/index.html?v=22");
+        webView.loadUrl("https://translate.local/index.html?v=23");
     }
 
     /** Called from app.js: window.AndroidSpeech.start("ta-IN") */
@@ -271,6 +275,17 @@ public class MainActivity extends Activity {
                 if (results != null && !results.isEmpty()) said = results.get(0);
             }
             sendSpeechResult(said);
+        } else if (requestCode == REQUEST_SCREEN) {
+            if (resultCode == RESULT_OK && data != null) {
+                Intent service = new Intent(this, ScreenVoiceService.class);
+                service.putExtra("resultCode", resultCode);
+                service.putExtra("data", data);
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    startForegroundService(service);
+                } else {
+                    startService(service);
+                }
+            }
         } else if (requestCode == REQUEST_FILE) {
             Uri[] uris = null;
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
@@ -317,6 +332,22 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void stop() {
             stopService(new Intent(MainActivity.this, FloatingService.class));
+        }
+    }
+
+    public class ScreenBridge {
+        @JavascriptInterface
+        public void start() {
+            runOnUiThread(() -> {
+                MediaProjectionManager manager = (MediaProjectionManager)
+                        getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+                startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_SCREEN);
+            });
+        }
+
+        @JavascriptInterface
+        public void stop() {
+            stopService(new Intent(MainActivity.this, ScreenVoiceService.class));
         }
     }
 }
