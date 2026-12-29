@@ -149,7 +149,7 @@ public class MainActivity extends Activity {
                 REQUEST_PERMISSIONS);
 
         webView.clearCache(true);
-        webView.loadUrl("https://translate.local/index.html?v=28");
+        webView.loadUrl("https://translate.local/index.html?v=29");
         handleAction(getIntent());
     }
 
@@ -274,6 +274,7 @@ public class MainActivity extends Activity {
 
     private void handleAction(Intent intent) {
         if (intent != null && "start_screen_voice".equals(intent.getStringExtra("action"))) {
+            intent.removeExtra("action");
             MediaProjectionManager manager = (MediaProjectionManager)
                     getSystemService(Context.MEDIA_PROJECTION_SERVICE);
             startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_SCREEN);

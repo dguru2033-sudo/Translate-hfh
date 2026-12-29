@@ -171,8 +171,12 @@ public class FloatingService extends Service {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                 PixelFormat.TRANSLUCENT);
         menuParams.gravity = Gravity.TOP | Gravity.START;
-        menuParams.x = Math.max(8, params.x);
-        menuParams.y = params.y + (int) (64 * getResources().getDisplayMetrics().density);
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int screenH = getResources().getDisplayMetrics().heightPixels;
+        int menuW = (int) (230 * getResources().getDisplayMetrics().density);
+        menuParams.x = Math.max(8, Math.min(params.x, screenW - menuW - 8));
+        int below = params.y + (int) (64 * getResources().getDisplayMetrics().density);
+        menuParams.y = below > screenH - 420 ? Math.max(8, params.y - 420) : below;
         windowManager.addView(menu, menuParams);
     }
 

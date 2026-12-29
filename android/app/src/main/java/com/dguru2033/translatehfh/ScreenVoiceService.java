@@ -60,6 +60,8 @@ public class ScreenVoiceService extends Service {
     private boolean ttsReady = false;
     private boolean busy = false;
     private String lastSpoken = "";
+    private String candidate = "";
+    private int candidateCount = 0;
     private int width;
     private int height;
     private int density;
@@ -212,9 +214,19 @@ public class ScreenVoiceService extends Service {
         public void onText(String raw) {
             busy = false;
             String text = subtitleOnly(raw);
-            if (text.length() >= 8 && !text.equalsIgnoreCase(lastSpoken)
-                    && !similar(text, lastSpoken)) {
+            if (text.length() < 8 || text.equalsIgnoreCase(lastSpoken)
+                    || similar(text, lastSpoken)) return;
+            if (similar(text, candidate)) {
+                candidateCount++;
+            } else {
+                candidate = text;
+                candidateCount = 1;
+                return;
+            }
+            if (candidateCount >= 2) {
                 lastSpoken = text;
+                candidate = "";
+                candidateCount = 0;
                 translateAndSpeak(text);
             }
         }
