@@ -35,22 +35,26 @@ public class FloatingService extends Service {
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
 
         bubble = new TextView(this);
-        bubble.setText("\u0b85"); // Tamil letter "a"
+        bubble.setText("GTranslate");
         bubble.setTextColor(Color.WHITE);
-        bubble.setTextSize(24);
+        bubble.setTextSize(14);
+        bubble.setTypeface(null, android.graphics.Typeface.BOLD);
+        bubble.setPadding(24, 0, 24, 0);
         bubble.setGravity(Gravity.CENTER);
         GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.OVAL);
+        bg.setCornerRadius(60);
         bg.setColor(Color.parseColor("#1A1A1D"));
         bg.setStroke(4, Color.parseColor("#8587D6"));
         bubble.setBackground(bg);
 
-        int size = (int) (56 * getResources().getDisplayMetrics().density);
+        float density = getResources().getDisplayMetrics().density;
+        int size = (int) (112 * density);
+        int height = (int) (48 * density);
         int type = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 : WindowManager.LayoutParams.TYPE_PHONE;
         params = new WindowManager.LayoutParams(
-                size, size, type,
+                size, height, type,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.START;
@@ -135,7 +139,7 @@ public class FloatingService extends Service {
         menu.setBackground(bg);
 
         TextView title = new TextView(this);
-        title.setText("Screen Voice");
+        title.setText("GTranslate");
         title.setTextColor(Color.parseColor("#1A1A1D"));
         title.setTextSize(17);
         title.setTypeface(null, android.graphics.Typeface.BOLD);

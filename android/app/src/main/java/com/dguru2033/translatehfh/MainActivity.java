@@ -149,7 +149,7 @@ public class MainActivity extends Activity {
                 REQUEST_PERMISSIONS);
 
         webView.clearCache(true);
-        webView.loadUrl("https://translate.local/index.html?v=29");
+        webView.loadUrl("https://translate.local/index.html?v=30");
         handleAction(getIntent());
     }
 
